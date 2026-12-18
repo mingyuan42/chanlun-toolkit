@@ -1,0 +1,447 @@
+{
+  "engine_version": "v2.1",
+  "params": {
+    "divergence_rate": 0.9,
+    "max_bs2_rate": 0.9999,
+    "min_bi_len": 4
+  },
+  "label": "长鑫科技(688825) 日线",
+  "bars": 99,
+  "start": "2026-07-27",
+  "end": "2026-12-18",
+  "last_close": 41.38,
+  "max_high": 61.8,
+  "min_low": 32.17,
+  "merged_bars": 77,
+  "fx_count": 34,
+  "bis": [
+    {
+      "idx": 0,
+      "start": {
+        "dt": "2026-07-31 00:00",
+        "price": 60.6,
+        "type": "top",
+        "raw_index": 4,
+        "k_idx": 3
+      },
+      "end": {
+        "dt": "2026-08-10 00:00",
+        "price": 49.77,
+        "type": "bottom",
+        "raw_index": 10,
+        "k_idx": 9
+      },
+      "dir": "down",
+      "high": 60.6,
+      "low": 49.77,
+      "chg_pct": -17.87,
+      "signals": [],
+      "metrics": {
+        "amp": 17.87,
+        "bars": 7,
+        "area": 0.0,
+        "peak": 0.0,
+        "area_all": {
+          "red": 6.67,
+          "green": 0.0
+        }
+      }
+    },
+    {
+      "idx": 1,
+      "start": {
+        "dt": "2026-08-10 00:00",
+        "price": 49.77,
+        "type": "bottom",
+        "raw_index": 10,
+        "k_idx": 9
+      },
+      "end": {
+        "dt": "2026-08-17 00:00",
+        "price": 61.8,
+        "type": "top",
+        "raw_index": 15,
+        "k_idx": 12
+      },
+      "dir": "up",
+      "high": 61.8,
+      "low": 49.77,
+      "chg_pct": 24.17,
+      "signals": [],
+      "metrics": {
+        "amp": 24.17,
+        "bars": 6,
+        "area": 1.71,
+        "peak": 1.249,
+        "area_all": {
+          "red": 1.71,
+          "green": 0.21
+        }
+      }
+    },
+    {
+      "idx": 2,
+      "start": {
+        "dt": "2026-08-17 00:00",
+        "price": 61.8,
+        "type": "top",
+        "raw_index": 15,
+        "k_idx": 12
+      },
+      "end": {
+        "dt": "2026-08-25 00:00",
+        "price": 54.91,
+        "type": "bottom",
+        "raw_index": 21,
+        "k_idx": 17
+      },
+      "dir": "down",
+      "high": 61.8,
+      "low": 54.91,
+      "chg_pct": -11.15,
+      "signals": [],
+      "metrics": {
+        "amp": 11.15,
+        "bars": 7,
+        "area": 0.0,
+        "peak": 0.0,
+        "area_all": {
+          "red": 6.74,
+          "green": 0.0
+        }
+      }
+    },
+    {
+      "idx": 3,
+      "start": {
+        "dt": "2026-08-25 00:00",
+        "price": 54.91,
+        "type": "bottom",
+        "raw_index": 21,
+        "k_idx": 17
+      },
+      "end": {
+        "dt": "2026-08-31 00:00",
+        "price": 59.9,
+        "type": "top",
+        "raw_index": 25,
+        "k_idx": 19
+      },
+      "dir": "up",
+      "high": 59.9,
+      "low": 54.91,
+      "chg_pct": 9.09,
+      "signals": [],
+      "metrics": {
+        "amp": 9.09,
+        "bars": 5,
+        "area": 0.59,
+        "peak": 0.253,
+        "area_all": {
+          "red": 0.59,
+          "green": 0.03
+        }
+      }
+    },
+    {
+      "idx": 4,
+      "start": {
+        "dt": "2026-08-31 00:00",
+        "price": 59.9,
+        "type": "top",
+        "raw_index": 25,
+        "k_idx": 19
+      },
+      "end": {
+        "dt": "2026-09-17 00:00",
+        "price": 53.33,
+        "type": "bottom",
+        "raw_index": 38,
+        "k_idx": 29
+      },
+      "dir": "down",
+      "high": 59.9,
+      "low": 53.33,
+      "chg_pct": -10.97,
+      "signals": [],
+      "metrics": {
+        "amp": 10.97,
+        "bars": 14,
+        "area": 9.32,
+        "peak": 1.147,
+        "area_all": {
+          "red": 0.04,
+          "green": 9.32
+        }
+      }
+    },
+    {
+      "idx": 5,
+      "start": {
+        "dt": "2026-09-17 00:00",
+        "price": 53.33,
+        "type": "bottom",
+        "raw_index": 38,
+        "k_idx": 29
+      },
+      "end": {
+        "dt": "2026-09-23 00:00",
+        "price": 59.83,
+        "type": "top",
+        "raw_index": 42,
+        "k_idx": 33
+      },
+      "dir": "up",
+      "high": 59.83,
+      "low": 53.33,
+      "chg_pct": 12.19,
+      "signals": [],
+      "metrics": {
+        "amp": 12.19,
+        "bars": 5,
+        "area": 0.1,
+        "peak": 0.1,
+        "area_all": {
+          "red": 0.1,
+          "green": 2.9
+        }
+      }
+    },
+    {
+      "idx": 6,
+      "start": {
+        "dt": "2026-09-23 00:00",
+        "price": 59.83,
+        "type": "top",
+        "raw_index": 42,
+        "k_idx": 33
+      },
+      "end": {
+        "dt": "2026-10-23 00:00",
+        "price": 38.75,
+        "type": "bottom",
+        "raw_index": 58,
+        "k_idx": 45
+      },
+      "dir": "down",
+      "high": 59.83,
+      "low": 38.75,
+      "chg_pct": -35.23,
+      "signals": [],
+      "metrics": {
+        "amp": 35.23,
+        "bars": 17,
+        "area": 27.21,
+        "peak": 2.784,
+        "area_all": {
+          "red": 0.1,
+          "green": 27.21
+        }
+      }
+    },
+    {
+      "idx": 7,
+      "start": {
+        "dt": "2026-10-23 00:00",
+        "price": 38.75,
+        "type": "bottom",
+        "raw_index": 58,
+        "k_idx": 45
+      },
+      "end": {
+        "dt": "2026-11-04 00:00",
+        "price": 44.14,
+        "type": "top",
+        "raw_index": 66,
+        "k_idx": 51
+      },
+      "dir": "up",
+      "high": 44.14,
+      "low": 38.75,
+      "chg_pct": 13.91,
+      "signals": [
+        "3S"
+      ],
+      "metrics": {
+        "amp": 13.91,
+        "bars": 9,
+        "area": 1.07,
+        "peak": 0.537,
+        "area_all": {
+          "red": 1.07,
+          "green": 3.89
+        }
+      }
+    },
+    {
+      "idx": 8,
+      "start": {
+        "dt": "2026-11-04 00:00",
+        "price": 44.14,
+        "type": "top",
+        "raw_index": 66,
+        "k_idx": 51
+      },
+      "end": {
+        "dt": "2026-11-26 00:00",
+        "price": 32.17,
+        "type": "bottom",
+        "raw_index": 82,
+        "k_idx": 63
+      },
+      "dir": "down",
+      "high": 44.14,
+      "low": 32.17,
+      "chg_pct": -27.12,
+      "signals": [
+        "1B"
+      ],
+      "metrics": {
+        "amp": 27.12,
+        "bars": 17,
+        "area": 1.99,
+        "peak": 0.547,
+        "area_all": {
+          "red": 5.2,
+          "green": 1.99
+        }
+      }
+    },
+    {
+      "idx": 9,
+      "start": {
+        "dt": "2026-11-26 00:00",
+        "price": 32.17,
+        "type": "bottom",
+        "raw_index": 82,
+        "k_idx": 63
+      },
+      "end": {
+        "dt": "2026-12-10 00:00",
+        "price": 42.46,
+        "type": "top",
+        "raw_index": 92,
+        "k_idx": 71
+      },
+      "dir": "up",
+      "high": 42.46,
+      "low": 32.17,
+      "chg_pct": 31.99,
+      "signals": [],
+      "metrics": {
+        "amp": 31.99,
+        "bars": 11,
+        "area": 12.44,
+        "peak": 1.715,
+        "area_all": {
+          "red": 12.44,
+          "green": 0.58
+        }
+      }
+    }
+  ],
+  "zss": [
+    {
+      "zg": 60.6,
+      "zd": 54.91,
+      "gg": 61.8,
+      "dd": 38.75,
+      "mid": 57.75,
+      "start_k": 0,
+      "end_k": 6,
+      "start_dt": "2026-07-31 00:00",
+      "end_dt": "2026-10-23 00:00",
+      "dir": "up"
+    },
+    {
+      "zg": 42.46,
+      "zd": 38.75,
+      "gg": 44.14,
+      "dd": 32.17,
+      "mid": 40.61,
+      "start_k": 7,
+      "end_k": 9,
+      "start_dt": "2026-10-23 00:00",
+      "end_dt": "2026-12-10 00:00",
+      "dir": "down"
+    }
+  ],
+  "bsp": [
+    {
+      "bi_idx": 7,
+      "dir": "sell",
+      "type": "3",
+      "label": "三卖",
+      "dt": "2026-11-04 00:00",
+      "price": 44.14,
+      "raw_index": 66,
+      "detail": "离开中枢 ZD 54.91 后反抽 44.14 不回中枢",
+      "confirmed": true
+    },
+    {
+      "bi_idx": 8,
+      "dir": "buy",
+      "type": "1",
+      "label": "一买",
+      "dt": "2026-11-26 00:00",
+      "price": 32.17,
+      "raw_index": 82,
+      "detail": "创新低 32.17 < 38.75；柱峰比 0.20、面积比 0.07",
+      "confirmed": true
+    }
+  ],
+  "last_div": {
+    "prev_dt": "2026-10-23 00:00",
+    "cur_dt": "2026-11-26 00:00",
+    "prev_low": 38.75,
+    "cur_low": 32.17,
+    "prev_area": 27.21,
+    "cur_area": 1.99,
+    "prev_peak": 2.784,
+    "cur_peak": 0.547,
+    "area_ratio": 0.07,
+    "peak_ratio": 0.2,
+    "divergence": true
+  },
+  "macd": {
+    "dif": 0.116,
+    "dea": -0.35,
+    "hist": 0.931,
+    "hist5": [
+      1.319,
+      1.144,
+      1.008,
+      0.917,
+      0.931
+    ]
+  },
+  "div": {
+    "dir": "up",
+    "cur": {
+      "start": "2026-11-26 00:00",
+      "end": "2026-12-10 00:00",
+      "start_px": 32.17,
+      "end_px": 42.46,
+      "green": 0.58,
+      "red": 12.44,
+      "min": -0.547,
+      "max": 1.715,
+      "bars": 11
+    },
+    "prev": {
+      "start": "2026-10-23 00:00",
+      "end": "2026-11-04 00:00",
+      "start_px": 38.75,
+      "end_px": 44.14,
+      "green": 3.89,
+      "red": 1.07,
+      "min": -1.771,
+      "max": 0.537,
+      "bars": 9
+    },
+    "area_ratio": 11.63,
+    "peak_ratio": 3.19,
+    "new_extreme": false,
+    "divergent": false
+  }
+}

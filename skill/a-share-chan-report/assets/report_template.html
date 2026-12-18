@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>__TITLE__</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+:root{--red:#d93025;--green:#0f9d58;--ink:#1a1d24;--sub:#5b6472;--line:#e3e7ee;--bg:#f5f7fa;--card:#fff;--accent:#1a5fb4;--gold:#b8860b;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;padding:0 0 60px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.hero{background:linear-gradient(135deg,#1a3a6b 0%,#2b5aa8 100%);color:#fff;padding:34px 0 30px;margin-bottom:24px}
+.hero .tag{display:inline-block;background:rgba(255,255,255,.18);padding:3px 12px;border-radius:20px;font-size:12px;letter-spacing:1px;margin-bottom:12px}
+.hero h1{font-size:28px;font-weight:700;margin-bottom:8px}
+.hero .meta{font-size:14px;opacity:.9}
+.hero .meta b{font-weight:600}
+.tldr{background:var(--card);border-left:5px solid var(--accent);border-radius:8px;padding:22px 26px;margin-bottom:22px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.tldr h2{font-size:18px;margin-bottom:12px;color:var(--accent)}
+.tldr .verdict{font-size:16px;font-weight:600;margin-bottom:10px}
+.tldr ul{margin-left:20px;font-size:14px;color:var(--sub)}
+.tldr li{margin-bottom:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px}
+.kpi{background:var(--card);border-radius:8px;padding:16px 18px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.kpi .lab{font-size:12px;color:var(--sub);margin-bottom:6px}
+.kpi .val{font-size:22px;font-weight:700}
+.kpi .sub{font-size:11px;color:var(--sub);margin-top:3px}
+.up{color:var(--red)}.down{color:var(--green)}
+.card{background:var(--card);border-radius:10px;padding:24px 26px;margin-bottom:20px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+.card h2{font-size:19px;margin-bottom:4px;padding-bottom:12px;border-bottom:2px solid var(--line);color:var(--ink)}
+.card h2 .en{font-size:12px;color:var(--sub);font-weight:400;margin-left:8px}
+.chart{width:100%;height:440px;margin-top:14px}
+.chart-macd{width:100%;height:220px;margin-top:6px}
+.note{font-size:12px;color:var(--sub);margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:#eef2f7;font-weight:600;color:var(--sub)}
+tr:hover td{background:#fafbfd}
+.badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-weight:600;color:#fff}
+.b-buy{background:var(--red)}.b-sell{background:var(--green)}.b-wait{background:#888}
+.structure{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.step{flex:1;min-width:150px;background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:12px 14px;position:relative}
+.step .n{font-size:11px;color:var(--accent);font-weight:700}
+.step .t{font-size:14px;font-weight:600;margin:4px 0}
+.step .d{font-size:12px;color:var(--sub)}
+.arrow{align-self:center;color:var(--accent);font-size:20px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.two-col{grid-template-columns:1fr}}
+.risk{background:#fff8e6;border:1px solid #f0d98c;border-radius:8px;padding:18px 22px;margin-bottom:20px;font-size:13px;color:#6b5518}
+.risk h3{font-size:15px;margin-bottom:8px;color:#8a6d1a}
+.risk ul{margin-left:18px}
+.disclaimer{background:#eef1f5;border-radius:8px;padding:16px 20px;font-size:12px;color:var(--sub);margin-top:24px}
+.legend-inline{font-size:12px;color:var(--sub);margin-top:8px}
+.legend-inline span{display:inline-block;margin-right:16px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+<span class="tag">缠论结构分析 · CHAN THEORY</span>
+<h1>__H1__</h1>
+<div class="meta">__META__</div>
+</div></div>
+
+<div class="wrap">
+
+<div class="tldr">
+<h2>核心结论（TL;DR）</h2>
+<div class="verdict">__VERDICT__</div>
+<ul>__TLDR_ITEMS__</ul>
+</div>
+
+<div class="grid">__KPI_CARDS__</div>
+
+<div class="card">
+<h2>日K线 · 缠论结构标注<span class="en">分型 → 笔 → 中枢</span></h2>
+<div id="kline" class="chart"></div>
+<div class="legend-inline">
+<span><i class="dot" style="background:rgba(26,95,180,.18)"></i>日线中枢区间</span>
+<span><i class="dot" style="background:#1a5fb4"></i>中枢ZG/ZD（虚线）</span>
+<span><i class="dot" style="background:#1a5fb4"></i>笔（蓝色折线）</span>
+<span><i class="dot" style="background:#d93025"></i>底分型（红）</span>
+<span><i class="dot" style="background:#0f9d58"></i>顶分型（绿）</span>
+</div>
+<div id="macd" class="chart-macd"></div>
+<div class="note">__CHART_NOTE__</div>
+</div>
+
+<div class="card">
+<h2>结构拆解<span class="en">Structure Breakdown</span></h2>
+<div class="structure">
+<div class="step"><div class="n">STEP 1</div><div class="t">K线包含处理</div><div class="d">__STEP1__</div></div>
+<div class="arrow">→</div>
+<div class="step"><div class="n">STEP 2</div><div class="t">分型识别</div><div class="d">__STEP2__</div></div>
+<div class="arrow">→</div>
+<div class="step"><div class="n">STEP 3</div><div class="t">笔</div><div class="d">__STEP3__</div></div>
+<div class="arrow">→</div>
+<div class="step"><div class="n">STEP 4</div><div class="t">中枢</div><div class="d">__STEP4__</div></div>
+</div>
+
+<h3 style="font-size:15px;margin:22px 0 6px">笔序列（最近 8 笔）</h3>
+<table>
+<thead><tr><th>起点</th><th>终点</th><th>方向</th><th>幅度</th></tr></thead>
+<tbody>__BI_ROWS__</tbody>
+</table>
+<div class="note">__BI_NOTE__</div>
+</div>
+
+<div class="card">
+<h2>背驰与买卖点研判<span class="en">Divergence & Trading Points</span></h2>
+<div class="two-col">
+<div>
+<h3 style="font-size:15px;margin-bottom:8px">__DIV_TITLE__</h3>
+<table>__DIV_TABLE__</table>
+<p style="font-size:13px;margin-top:10px;color:var(--sub)">__DIV_TEXT__</p>
+</div>
+<div>
+<h3 style="font-size:15px;margin-bottom:8px">买卖点状态</h3>
+<table>
+<thead><tr><th>类型</th><th>状态</th><th>说明</th></tr></thead>
+<tbody>__BP_ROWS__</tbody>
+</table>
+<p style="font-size:13px;margin-top:10px;color:var(--sub)">__BP_TEXT__</p>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h2>关键价位与操作框架<span class="en">Key Levels</span></h2>
+<table>
+<thead><tr><th>价位</th><th>性质</th><th>缠论含义</th></tr></thead>
+<tbody>__LEVEL_ROWS__</tbody>
+</table>
+<div class="note">__LEVEL_NOTE__</div>
+</div>
+
+<!--M30_START-->
+<div class="card">
+<h2>30 分钟级别 · 结构细化<span class="en">30-Min Sublevel</span></h2>
+<p style="font-size:14px;color:var(--sub);margin-top:10px">__M30_SUMMARY__</p>
+<div id="kline30" class="chart"></div>
+<div class="legend-inline">
+<span><i class="dot" style="background:rgba(142,68,173,.18)"></i>30分中枢区间</span>
+<span><i class="dot" style="background:#8e44ad"></i>中枢ZG/ZD（虚线）</span>
+<span><i class="dot" style="background:#8e44ad"></i>笔（紫色折线）</span>
+<span><i class="dot" style="background:#d93025"></i>底分型（红）</span>
+<span><i class="dot" style="background:#0f9d58"></i>顶分型（绿）</span>
+</div>
+<div id="macd30" class="chart-macd"></div>
+<div class="note">__M30_DIVERGENCE__</div>
+<h3 style="font-size:15px;margin:18px 0 6px">30 分钟笔序列（最近 8 笔）</h3>
+<table>
+<thead><tr><th>起点</th><th>终点</th><th>方向</th><th>幅度</th></tr></thead>
+<tbody>__M30_BI_ROWS__</tbody>
+</table>
+<div class="note">__M30_RESONANCE__</div>
+</div>
+<!--M30_END-->
+
+<div class="risk">
+<h3>风险提示</h3>
+<ul>__RISK_ITEMS__</ul>
+</div>
+
+<div class="disclaimer">
+<b>免责声明</b>：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。
+</div>
+
+</div>
+
+<script>
+__DATA__
+const upColor='#d93025',downColor='#0f9d58';
+const klineChart=echarts.init(document.getElementById('kline'));
+klineChart.setOption({
+  tooltip:{trigger:'axis',axisPointer:{type:'cross'}},
+  grid:[{left:60,right:24,top:24,height:'58%'},{left:60,right:24,top:'70%',height:'16%'}],
+  xAxis:[
+    {type:'category',data:DATES,gridIndex:0,axisLabel:{interval:8},axisPointer:{label:{show:false}}},
+    {type:'category',data:DATES,gridIndex:1,axisLabel:{show:false},axisPointer:{label:{show:false}}}
+  ],
+  yAxis:[
+    {scale:true,gridIndex:0,splitLine:{lineStyle:{color:'#eef1f5'}}},
+    {scale:true,gridIndex:1,splitLine:{show:false},axisLabel:{show:false}}
+  ],
+  dataZoom:[{type:'inside',xAxisIndex:[0,1],start:0,end:100}],
+  series:[
+    {name:'日K',type:'candlestick',data:OHLC,xAxisIndex:0,yAxisIndex:0,
+      itemStyle:{color:upColor,color0:downColor,borderColor:upColor,borderColor0:downColor},
+      markArea:{silent:true,itemStyle:{color:'rgba(26,95,180,0.10)',borderColor:'rgba(26,95,180,0.35)',borderWidth:1},
+        data:__MARKAREA__},
+      markLine:{silent:true,symbol:'none',
+        lineStyle:{color:'rgba(26,95,180,0.55)',type:'dashed',width:1.2},data:MARKLINES}
+    },
+    {name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:VOLS,
+      itemStyle:{color:function(p){return OHLC[p.dataIndex][1]>=OHLC[p.dataIndex][0]?upColor:downColor;}}},
+    {name:'笔',type:'line',xAxisIndex:0,yAxisIndex:0,data:BILINE,symbol:'circle',symbolSize:7,
+      lineStyle:{color:'#1a5fb4',width:2},itemStyle:{color:'#1a5fb4'},dataLabels:{show:false},z:4},
+    {name:'分型点',type:'scatter',xAxisIndex:0,yAxisIndex:0,data:BIPOINTS,z:6,
+      tooltip:{show:false}}
+  ]
+});
+const macdChart=echarts.init(document.getElementById('macd'));
+macdChart.setOption({
+  tooltip:{trigger:'axis'},
+  legend:{data:['MACD柱','DIF','DEA'],top:0,textStyle:{fontSize:11}},
+  grid:{left:60,right:24,top:30,bottom:24},
+  xAxis:{type:'category',data:DATES,axisLabel:{interval:8}},
+  yAxis:{scale:true,splitLine:{lineStyle:{color:'#eef1f5'}}},
+  series:[
+    {name:'MACD柱',type:'bar',data:HIST.map(function(v){return {value:v,itemStyle:{color:v>=0?upColor:downColor}};})},
+    {name:'DIF',type:'line',data:DIF,symbol:'none',lineStyle:{color:'#e6a700',width:1.5}},
+    {name:'DEA',type:'line',data:DEA,symbol:'none',lineStyle:{color:'#1a5fb4',width:1.5}}
+  ]
+});
+var extraCharts=[];
+try{
+  if(typeof M30_DATES!=='undefined' && M30_DATES.length>0){
+    var k30=echarts.init(document.getElementById('kline30'));
+    k30.setOption({
+      tooltip:{trigger:'axis',axisPointer:{type:'cross'}},
+      grid:[{left:60,right:24,top:24,height:'58%'},{left:60,right:24,top:'70%',height:'16%'}],
+      xAxis:[
+        {type:'category',data:M30_DATES,gridIndex:0,axisLabel:{interval:16},axisPointer:{label:{show:false}}},
+        {type:'category',data:M30_DATES,gridIndex:1,axisLabel:{show:false},axisPointer:{label:{show:false}}}
+      ],
+      yAxis:[{scale:true,gridIndex:0,splitLine:{lineStyle:{color:'#eef1f5'}}},
+             {scale:true,gridIndex:1,splitLine:{show:false},axisLabel:{show:false}}],
+      dataZoom:[{type:'inside',xAxisIndex:[0,1],start:0,end:100}],
+      series:[
+        {name:'30分K',type:'candlestick',data:M30_OHLC,xAxisIndex:0,yAxisIndex:0,
+          itemStyle:{color:upColor,color0:downColor,borderColor:upColor,borderColor0:downColor},
+          markArea:{silent:true,itemStyle:{color:'rgba(142,68,173,0.10)',borderColor:'rgba(142,68,173,0.40)',borderWidth:1},data:M30_MARKAREA},
+          markLine:{silent:true,symbol:'none',
+            lineStyle:{color:'rgba(142,68,173,0.6)',type:'dashed',width:1.2},data:M30_MARKLINES}},
+        {name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:M30_VOLS,
+          itemStyle:{color:function(p){return M30_OHLC[p.dataIndex][1]>=M30_OHLC[p.dataIndex][0]?upColor:downColor;}}},
+        {name:'笔',type:'line',xAxisIndex:0,yAxisIndex:0,data:M30_BILINE,symbol:'circle',symbolSize:5,
+          lineStyle:{color:'#8e44ad',width:2},itemStyle:{color:'#8e44ad'},dataLabels:{show:false},z:4},
+        {name:'分型点',type:'scatter',xAxisIndex:0,yAxisIndex:0,data:M30_BIPOINTS,z:6,
+          tooltip:{show:false}}
+      ]
+    });
+    var m30=echarts.init(document.getElementById('macd30'));
+    m30.setOption({
+      tooltip:{trigger:'axis'},
+      legend:{data:['MACD柱','DIF','DEA'],top:0,textStyle:{fontSize:11}},
+      grid:{left:60,right:24,top:30,bottom:24},
+      xAxis:{type:'category',data:M30_DATES,axisLabel:{interval:16}},
+      yAxis:{scale:true,splitLine:{lineStyle:{color:'#eef1f5'}}},
+      series:[
+        {name:'MACD柱',type:'bar',data:M30_HIST.map(function(v){return {value:v,itemStyle:{color:v>=0?upColor:downColor}};})},
+        {name:'DIF',type:'line',data:M30_DIF,symbol:'none',lineStyle:{color:'#e6a700',width:1.5}},
+        {name:'DEA',type:'line',data:M30_DEA,symbol:'none',lineStyle:{color:'#1a5fb4',width:1.5}}
+      ]
+    });
+    extraCharts.push(k30,m30);
+  }
+}catch(e){console.warn('30min chart skipped:',e.message);}
+window.addEventListener('resize',function(){klineChart.resize();macdChart.resize();extraCharts.forEach(function(c){c.resize();});});
+</script>
+</body>
+</html>

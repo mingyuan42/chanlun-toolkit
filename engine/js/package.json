@@ -1,0 +1,14 @@
+{
+  "name": "chanlun-engine",
+  "version": "2.1.0",
+  "description": "缠论结构引擎（JavaScript 版）：包含处理 · 分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点",
+  "type": "module",
+  "main": "chan.js",
+  "exports": {
+    ".": "./chan.js"
+  },
+  "license": "MIT",
+  "scripts": {
+    "demo": "node demo.mjs ../../examples/cxkj_daily.csv"
+  }
+}

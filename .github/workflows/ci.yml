@@ -1,0 +1,30 @@
+name: engine-consistency
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  js-python-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python deps
+        run: pip install pandas
+      - name: Syntax check
+        run: |
+          python3 -m py_compile skill/a-share-chan-report/scripts/chan_engine.py skill/a-share-chan-report/scripts/build_report.py
+          node --check engine/js/chan.js
+          node --check engine/js/demo.mjs
+          node --check tests/compare_engines.mjs
+      - name: JS engine CLI smoke test
+        run: node engine/js/demo.mjs examples/cxkj_daily.csv --label "长鑫科技(688825) 日线" > /dev/null
+      - name: Dual-engine parity + golden regression
+        run: bash tests/run_tests.sh

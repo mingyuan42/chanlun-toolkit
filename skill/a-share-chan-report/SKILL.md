@@ -1,0 +1,120 @@
+---
+name: a-share-chan-report
+description: 对 A 股个股做缠论结构分析并生成带交互图表的 HTML 研报。当用户提出"缠论分析某股票走势""用缠论看XX""生成缠论报告""分型/笔/中枢/背驰/买卖点分析"等需求时使用本技能。涵盖标的核对→K线取数→缠论结构计算（分型/笔/中枢/背驰）→交叉验证→ECharts研报生成→JS语法自检→浏览器渲染验证的完整闭环。适用于 A 股沪深京个股、指数。
+agent_created: true
+---
+
+# A 股缠论走势分析报告
+
+## Overview
+
+将"给定一只 A 股标的，产出一份专业缠论 HTML 研报"的流程标准化。缠论分析涉及分型→笔→中枢→背驰的结构化计算，以及 K 线+中枢标注+MACD 的图表呈现，手工重复成本高且易错。本技能提供自包含的缠论引擎（不依赖易碎的第三方库）、HTML 模板、报告生成与渲染验证脚本，把流程固化为可复用的确定步骤。
+
+**核心原则**：数据与结论必须可追溯（来源+时点）；缠论结构由脚本计算，不靠肉眼；结论文字由 agent 依据结构结果研判后填入，脚本负责计算与排版。
+
+## 何时使用
+
+- 用户要求对某 A 股标的做缠论/结构分析，或生成相关报告/研报页面。
+- 用户提到分型、笔、中枢、背驰、一买/二买/三买、一卖等缠论术语并希望落到具体标的。
+- 不适用于：纯基本面/估值分析（用 workbuddy-finance-skill 的个股研究 reference）、美股/港股（缠论引擎可跑但数据源与展示需另行适配）。
+
+## 前置依赖
+
+1. **金融数据 MCP**（必需）：优先 `tdx-connector`（tdx_lookup_stock / tdx_kline）取数；`westock-mcp`（data_search / data_profile）做标的核对与背景补充。这两个连接器在会话中应已连接。
+2. **Python 环境**：pandas（必需）。缠论引擎自包含，无需 czsc（新版 czsc 已拆分 `czsc.signals`，官方脚本不可依赖）。
+3. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
+
+## 工作流（按顺序执行）
+
+### Step 1 — 加载金融总入口与分析方法论
+
+先加载 `workbuddy-finance-skill`（金融场景硬约束），再读取其 `references/price-action-tools.md`。遵守其中的红线：禁止编造数据、强制免责声明、数据可追溯。本技能的报告模板已内置中文免责声明，不得删改。
+
+### Step 2 — 核对标的身份
+
+用 `tdx_lookup_stock(query=名称)` 确认代码与 setcode；必要时用 `westock-mcp data_search` 交叉确认。不要凭记忆写代码。同时用 `westock-mcp data_profile` 取公司概况（名称、上市日期、发行价、主营业务）——用于报告头部 META 和风险提示。
+
+### Step 3 — 拉取 K 线数据
+
+用 `tdx_kline` 取日线：`period="4"`，`tqFlag="1"`（前复权），`wantNum=300`（新股按实际可得根数），`setcode` 按市场（沪市 1 / 深市 0 / 北交所 2）。必要时另取周线 `period="5"` 辅助判断大级别背景。
+
+将返回的 `Rows` 转换为 CSV，列：`date,open,high,low,close,volume`（volume 用 Rows.Volume，按时间升序）。保存到工作区，例如 `<标的>_daily.csv`。
+
+### Step 4 — 运行缠论引擎
+
+```bash
+python3 <skill>/scripts/chan_engine.py <csv> --label "<名称>(<代码>)" --json <analysis.json>
+```
+
+引擎（v2，参数口径对齐开源库 chan.py / czsc）输出：合并 K 线数、分型数、**严格笔**序列（跨度为原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（同向 MACD 柱面积/柱峰/幅度/跨度）、**背驰**（双指标：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
+
+阅读 stdout 摘要，据此做 Step 5 的研判。**结构计算全部由引擎完成，不要手工改笔/中枢**。v2.1 相对旧版的关键变化：
+- 包含处理方向判定修正后极值不再丢失，笔数与中枢边界会变（如长鑫科技日线由 8 笔修正为 10 笔、补回 08-17 的 61.80 高点）；
+- 三类买卖点改为**每个中枢仅在"离开后的首次回抽"判定一次**（触发点固定为中枢结束笔的下一笔），不再对同一中枢的后续回抽重复触发；`bsp` 中若出现多中枢各自的三买/三卖属正常（数量 ≤ 中枢数）。
+
+### Step 5 — 交叉验证（多系统投票）
+
+按 `workbuddy-finance-skill` 的指引，用其 `scripts/run_signal.py` 跑 `candlestick` 与 `basic` 两个引擎做交叉验证（同样喂 CSV）：
+```bash
+python3 <finance-skill>/scripts/run_signal.py --engine candlestick --input <csv> --code <code> --pretty
+python3 <finance-skill>/scripts/run_signal.py --engine basic --input <csv> --code <code> --pretty
+```
+`chan` 引擎因 czsc 版本问题不可用，跳过即可（本技能引擎已覆盖其功能）。
+
+### Step 6 — 填写研判 JSON 并生成报告
+
+依据 Step 4/5 的结构结果，按 `references/narrative_schema.md` 填写 `narrative.json`（结论、KPI、关键价位、买卖点状态、风险提示等文字）。这是唯一需要 agent 判断的环节，务必让每个结论都能对应到结构数据。
+
+**多周期（可选）**：若用户要求增加某5分钟/30分钟/60分钟等次级别，按相同方式取数并跑引擎（30分钟用 `tdx_kline period="2"`，15分钟 `"1"`，60分钟 `"3"`）。注意：分钟线数据量大可能超出工具返回上限而落盘到缓存——若缓存路径禁止脚本访问，降级用东方财富公开 API（见下方备注）取同周期前复权数据。跑完引擎得到第二组 `<analysis30.json>`，生成时传入：
+
+```bash
+python3 <skill>/scripts/build_report.py \
+  --csv <csv> --analysis <analysis.json> \
+  --csv30 <csv30.csv> --analysis30 <analysis30.json> \
+  --narrative <narrative.json> \
+  --template <skill>/assets/report_template.html --out <输出.html>
+```
+narrative 中补充 `m30_summary`/`m30_divergence`/`m30_resonance` 三个字段（见 schema）。不传 30 分钟参数时，报告自动不含该区块。
+
+**双级别结构标注（图表自动完成，无需手工干预）**：`build_report.py` 会为每个周期输出三组缠论结构标注，模板自动渲染——
+- 中枢区间底色 + 角标「中枢N」；
+- 中枢上下沿 ZG/ZD 水平虚线（窄中枢区间也能看清边界）；
+- 笔的顶底分型点（绿倒三角=顶分型、红正三角=底分型，附价格标签）。
+默认日线用**蓝色**系、30 分钟用**紫色**系以区分级别；中枢前缀分别为「日线中枢N」「30分中枢N」。加级别时应在 narrative 文字里呼应这个配色（如 m30_summary 中说明紫色为 30 分钟级别）。
+
+脚本会自动执行 JS 语法自检（node --check）；若报语法错误，按提示修正 narrative 中的字符串（尤其是跨行/引号）后重跑。
+
+> 分钟线降级取数（东方财富，前复权 klt=30）：
+> `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.<代码>&fields1=f1,f2,f3,f4,f5&fields2=f51,f52,f53,f54,f55,f56,f57&klt=30&fqt=1&end=20500101&lmt=500`
+> 返回 klines 每项逗号分隔：f51 时间, f52 开, f53 收, f54 高, f55 低, f56 量。转成 CSV 列 `date,open,high,low,close,volume`。报告中须标注该数据源。
+
+### Step 7 — 渲染验证
+
+```bash
+python3 <skill>/scripts/verify_render.py <输出.html> --screenshot <check.png>
+```
+脚本起本地 HTTP 服务（playwright 阻止 file://），用 playwright 打开，检查 canvas 数量（应 ≥2）、控制台错误并截图。canvas 不足说明图表未渲染，需回到 Step 6 排查。
+
+### Step 8 — 交付
+
+用 `present_files` 打开 HTML 报告。回复中给出核心结论（判断、结构、背驰、关键价位、风险），并在末尾保留模板中的免责声明口径。工作区保留 `<标的>_daily.csv` 与分析脚本以便复跑。
+
+## 关键判读规则
+
+见 `references/chan_rules.md`：背驰面积对比、买卖点状态判定、中枢下移/抬升的趋势含义、次新股等局限场景。这些规则决定 narrative 怎么写，务必先读。
+
+## 目录结构
+
+```
+a-share-chan-report/
+├── SKILL.md                      # 本文件：工作流
+├── scripts/
+│   ├── chan_engine.py            # 缠论结构引擎 v2（自包含，严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
+│   ├── build_report.py           # 套模板生成 HTML + JS 自检
+│   └── verify_render.py          # 起服务 + playwright 渲染验证
+├── assets/
+│   └── report_template.html      # ECharts 研报模板（占位符）
+└── references/
+    ├── narrative_schema.md       # narrative.json 字段说明
+    └── chan_rules.md             # 缠论判读规则与避坑
+```
