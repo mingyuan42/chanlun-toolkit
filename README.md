@@ -14,6 +14,8 @@
 - 引擎负责**计算与排版**，Agent 负责**研判与行文**：结构可复算、结论可追溯到具体笔/中枢/背驰数值。
 
 > 在线体验（完整站点：108 课原文 + 标的分析（Rust/WASM 实时运行）+ AI 问答）：<https://chanlun-studio.app.workbuddy.host/?sharecode=AVYDE73PPH>
+>
+> 预编译产物（研报 Skill 包、Python wheel、WASM 包、`@chanlun/engine` 主包 + 6 平台子包 tgz）：[GitHub Releases · v3.1.0](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v3.1.0)
 
 ---
 
@@ -132,8 +134,14 @@ print(summarize("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 ### 3) TypeScript / Node（npm 包 `@chanlun/engine`）
 
 ```bash
-npm install @chanlun/engine        # 主包 + 当前平台子包（optionalDependencies，6 平台预编译）
+npm install @chanlun/engine        # 发布到 npm 后：主包 + 当前平台子包（optionalDependencies，6 平台预编译）
 ```
+
+> **发布状态**：v3.1.0 的主包与 6 个平台子包已由 CI 打好 tgz（见 Release 附件），**尚未发布到 npm 公共源**。在仓库 Secrets 配置 `NPM_TOKEN` 后推送 `v*` tag，`pack-npm` job 会先发布 6 个子包、再发布主包；也可用 Release 附件本地安装：
+>
+> ```bash
+> npm install ./chanlun-engine-3.1.0.tgz ./chanlun-engine-<abi>-3.1.0.tgz   # 或分别解压到 node_modules/@chanlun/{engine,engine-<abi>}
+> ```
 
 ```ts
 import { analyze, analyzeCsv, parseCsvFile, version, type Analysis, type Kline } from '@chanlun/engine';
@@ -150,6 +158,8 @@ a.bis[0].metrics.area; a.zss[0].zg; a.bsp[0].label; a.last_div?.divergence;
 cd packages/chanlun-node && npm install && npm run build     # → chanlun-node.darwin-arm64.node 等平台产物
 node ../../tests/test_node_api.mjs
 ```
+
+`npm run build` 等价于 `napi build --platform --release --js false --dts .napi-types.d.ts --cargo-cwd ../../crates/chanlun-node`：只产出平台 `.node` 与一份供比对的 `.napi-types.d.ts`（已 gitignore），**不会覆盖手写的 `index.js` / `index.d.ts`**。
 
 | 平台子包 | 目标三元组 | 包内文件 |
 |---|---|---|
@@ -184,8 +194,8 @@ WASM 导出：`engine_version()`、`analyze_klines_json(klines_json, label)`。�
 ### 5) 回归测试
 
 ```bash
-bash tests/run_tests.sh                 # Rust 核心 + CLI + Python + Node
-node tests/test_wasm.mjs                # WASM（需先 bash scripts/build-wasm.sh）
+bash tests/run_tests.sh                 # 1/5 Rust 单测 → 2/5 CLI → 3/5 Python → 4/5 Node → 5/5 WASM（缺产物自动跳过）
+node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/build-wasm.sh）
 ```
 
 | 阶段 | 内容 |
@@ -312,7 +322,7 @@ python3 $S/scripts/verify_render.py report.html --screenshot check.png
 
 v2.1 及更早的 Python（`chan_engine.py` 纯 Python 版）与 JavaScript（`chan.js`）实现已从主分支移除，可在 git 历史 / tag `v2.1.0` 查看。详见 [CHANGELOG.md](./CHANGELOG.md)。
 
-**平台说明**：TypeScript 包在 npm 上按平台分发 6 个预编译子包；WASM 产物与平台无关，浏览器与 Node 22 通用；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
+**平台与发布说明**：`@chanlun/engine` 的 6 个平台子包（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）由 CI 矩阵构建，随 Release v3.1.0 以 tgz 提供；配置 `NPM_TOKEN` 后由 CI 自动发布到 npm（先子包后主包）。WASM 产物与平台无关，浏览器与 Node 22 通用（`chanlun-wasm-3.1.0.tar.gz`）；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
 
 ---
 

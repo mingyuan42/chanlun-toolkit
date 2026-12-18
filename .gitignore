@@ -6,6 +6,7 @@ target/
 dist/
 *.whl
 packages/chanlun-node/*.node
+packages/chanlun-node/.napi-types.d.ts
 packages/chanlun-node/npm/
 packages/chanlun-wasm/pkg/
 *.tgz

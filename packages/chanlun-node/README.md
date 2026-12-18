@@ -12,6 +12,14 @@
 npm install @chanlun/engine
 ```
 
+> **发布状态**：v3.1.0 的主包与 6 个平台子包已打包为 tgz（GitHub Release 附件 + CI `pack-npm` artifact），**尚未发布到 npm 公共源**；在仓库 Secrets 配置 `NPM_TOKEN` 并推送 `v*` tag 后由 CI 发布。发布前可用 Release 附件本地安装：
+>
+> ```bash
+> npm install ./chanlun-engine-3.1.0.tgz ./chanlun-engine-<platformArchABI>-3.1.0.tgz
+> ```
+>
+> 或分别解压到 `node_modules/@chanlun/engine` 与 `node_modules/@chanlun/engine-<platformArchABI>`。
+
 安装主包时会通过 `optionalDependencies` 自动拉取当前平台的二进制子包 `@chanlun/engine-<platformArchABI>`：
 
 | 平台子包 | 目标三元组 |
@@ -59,9 +67,11 @@ CommonJS 亦可：`const eng = require('@chanlun/engine')`。
 ```bash
 cd packages/chanlun-node
 npm install
-npm run build            # napi build --platform --release --cargo-cwd ../../crates/chanlun-node
+npm run build            # napi build --platform --release --js false --dts .napi-types.d.ts --cargo-cwd ../../crates/chanlun-node
 node ../../tests/test_node_api.mjs
 ```
+
+`--js false` 与 `--dts .napi-types.d.ts` 保证 napi 只产出平台 `.node` 与一份供比对的声明（`.napi-types.d.ts`，已 gitignore），不会覆盖手写的 `index.js` / `index.d.ts`。
 
 ## 打包与发布（维护者）
 
@@ -70,5 +80,7 @@ node ../../tests/test_node_api.mjs
 node ../../scripts/pack-npm.mjs
 # CI：6 平台矩阵各自 napi build → 汇总 artifacts → pack-npm.mjs → tag 推送且配置 NPM_TOKEN 时 npm publish
 ```
+
+CI 的 `pack-npm` job 在 `v*` tag 且 `NPM_TOKEN` 非空时按「先 6 个平台子包、后主包」的顺序执行 `npm publish --access public`；`main` 分支或未配置 secret 时只打包、不上传。v3.1.0 的 tgz 已随 Release 附件提供。
 
 `package.json` 的 `napi` 字段是平台清单的唯一来源（`napi.triples.additional`、`napi.name=chanlun-node`）；子包目录 `npm/<platformArchABI>/` 的结构与 napi-rs 官方 `napi create-npm-dir` / `napi artifacts` 一致。

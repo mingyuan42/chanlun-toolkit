@@ -28,8 +28,8 @@
     "npmClient": "npm"
   },
   "scripts": {
-    "build": "napi build --platform --release --cargo-cwd ../../crates/chanlun-node",
-    "build:debug": "napi build --platform --cargo-cwd ../../crates/chanlun-node",
+    "build": "napi build --platform --release --js false --dts .napi-types.d.ts --cargo-cwd ../../crates/chanlun-node",
+    "build:debug": "napi build --platform --js false --dts .napi-types.d.ts --cargo-cwd ../../crates/chanlun-node",
     "npm-dirs": "napi create-npm-dir -t .",
     "artifacts": "napi artifacts",
     "pack:all": "node ../../scripts/pack-npm.mjs"

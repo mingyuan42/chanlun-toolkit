@@ -20,9 +20,13 @@
 - **在线站点 `chanlun-studio`**：移除内置 JS 引擎（`src/engine/chan.js`），新增 `src/engine/rustEngine.js`（单例加载 WASM + 字段适配层：`merged_bars/fx_count/last_close` 重命名、`bsp` 的 `bi_idx/raw_index` 别名、`last_div` 组装、日线 `YYYY-MM-DD 00:00` → `YYYY-MM-DD` 归一化以对齐图表 X 轴）；页面标记升级为 `v3.1`（顶栏徽标、hero 说明、分析面板「结构引擎 v3.1.0 · Rust 核心 → WebAssembly 实时计算」、页脚链接指向 v3.1.0）。
 - 版本号统一 3.1.0（Cargo workspace / `chanlun-py` / `@chanlun/engine` / `ENGINE_VERSION`）；`examples/*.expected.json` 重生成；文档（README、`packages/*/README.md`、`crates/chanlun-py/README.md`）同步。
 
+### 发布
+- GitHub Release [v3.1.0](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v3.1.0)：10 个附件——研报 Skill 包 `a-share-chan-report-v3.1.0.zip`、Python wheel（macOS arm64 / CPython 3.13）、`chanlun-wasm-3.1.0.tar.gz`、`@chanlun/engine` 主包 tgz + 6 个平台子包 tgz。
+- CI（`main` 推送与 `v3.1.0` tag 两次运行均 11/11 job 通过）：`rust-python-node` / `wasm` / `ts-types` / `build-napi` × 6 平台（`macos-15`、`macos-15-intel`、`ubuntu-latest` glibc & musl、`ubuntu-24.04-arm`、`windows-latest`）/ `pack-npm`。
+
 ### 已知限制
-- npm 公共发布未执行：需在仓库配置 `NPM_TOKEN` secret 并推送 `v*` tag，或本地 `npm publish`（子包先于或与主包一同发布）。
-- 本地（macOS arm64）仅验证 `darwin-arm64` 原生二进制；其余 5 平台由 CI 矩阵产出。
+- npm 公共发布未执行：需在仓库配置 `NPM_TOKEN` secret 并推送 `v*` tag，CI 会先发布 6 个平台子包、再发布主包；也可本地 `npm publish --access public`。Release 附件已提供全部 tgz。
+- 本地（macOS arm64）仅实机验证 `darwin-arm64` 原生二进制与 CI 产出的主包 + 子包加载；其余 5 平台由 CI 矩阵构建并打包，未做实机运行验证。
 - Python 预编译 wheel 仍为 `macOS arm64 / CPython 3.13`。
 
 ## [v3.0.0] — 2026-12-18

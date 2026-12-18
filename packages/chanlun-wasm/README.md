@@ -57,5 +57,7 @@ await init({ module_or_path: fs.readFileSync('./pkg/chanlun_wasm_bg.wasm') });
 ## 验证
 
 ```bash
-node tests/test_wasm.mjs     # 与 examples/*.expected.json 逐字段一致 + 附加字段/鲁棒性检查
+node tests/test_wasm.mjs     # 在仓库根目录执行；与 examples/*.expected.json 逐字段一致 + 附加字段/鲁棒性检查
 ```
+
+WASM 产物已随 Release 提供 `chanlun-wasm-3.1.0.tar.gz`（解压即得 `pkg/` 内容）；本地未构建时 `tests/run_tests.sh` 的 5/5 阶段会自动跳过。
