@@ -21,7 +21,7 @@ agent_created: true
 ## 前置依赖
 
 1. **金融数据 MCP**（必需）：优先 `tdx-connector`（tdx_lookup_stock / tdx_kline）取数；`westock-mcp`（data_search / data_profile）做标的核对与背景补充。这两个连接器在会话中应已连接。
-2. **Python 环境**：pandas（报告脚本用）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-3.0.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
+2. **Python 环境**：pandas（报告脚本用）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-3.1.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
 3. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
 
 ## 工作流（按顺序执行）

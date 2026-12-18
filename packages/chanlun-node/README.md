@@ -1,59 +1,74 @@
-# chanlun-engine
+# @chanlun/engine
 
-[chanlun-core](../../crates/chanlun-core) 的 TypeScript / Node 接口：napi-rs 原生插件（`chanlun.node`）+ 完整 TypeScript 类型声明（`index.d.ts`）。算法与输出 schema 与仓库 README 一致。
+缠论结构引擎 [`chanlun-core`](../../crates/chanlun-core) 的 TypeScript / Node 接口（napi-rs 原生插件）。
 
-## 构建（在本仓库内）
+- 口径对齐 [chan.py](https://github.com/Vespa314/chan.py) / [czsc](https://github.com/waditu/czsc)：包含处理 → 分型 → 严格笔 → 中枢 → 笔力度 → 双指标背驰 → 一/二/三类形态学买卖点
+- 输出 schema 统一 snake_case，与 Rust / Python / WASM 接口及黄金样本完全一致
+- 零运行时依赖，原生插件按平台分发（6 平台预编译子包）
+
+## 安装
 
 ```bash
-# 仓库根目录执行：编译 Rust cdylib 并复制为 packages/chanlun-node/chanlun.node
-bash scripts/build-bindings.sh
+npm install @chanlun/engine
 ```
 
-原生层由 `crates/chanlun-node` 导出三个绑定：`analyzeCsvNative(path, label?)`、`analyzeKlinesNative(klinesJson, label?)`、`version()`；`index.js` 在其上补齐 `analyze` / `analyzeCsv` / `parseCsvFile` / `version` 的公开 API 与参数校验。
+安装主包时会通过 `optionalDependencies` 自动拉取当前平台的二进制子包 `@chanlun/engine-<platformArchABI>`：
 
-## 使用
+| 平台子包 | 目标三元组 |
+|---|---|
+| `@chanlun/engine-darwin-arm64` | `aarch64-apple-darwin` |
+| `@chanlun/engine-darwin-x64` | `x86_64-apple-darwin` |
+| `@chanlun/engine-linux-x64-gnu` | `x86_64-unknown-linux-gnu` |
+| `@chanlun/engine-linux-x64-musl` | `x86_64-unknown-linux-musl` |
+| `@chanlun/engine-linux-arm64-gnu` | `aarch64-unknown-linux-gnu` |
+| `@chanlun/engine-win32-x64-msvc` | `x86_64-pc-windows-msvc` |
+
+## 用法
 
 ```ts
-import { analyze, analyzeCsv, parseCsvFile, version } from 'chanlun-engine';
-// 仓库内开发时：import { ... } from './packages/chanlun-node/index.js'
+import { analyze, analyzeCsv, parseCsvFile, version } from '@chanlun/engine';
+import type { Analysis, Kline } from '@chanlun/engine';
 
-version(); // 'v3.0.0'
-
-// 方式一：直接读 CSV（列：date,open,high,low,close,volume）
-const a = analyzeCsv('examples/cxkj_daily.csv', '长鑫科技(688825) 日线');
-
-// 方式二：自己取数（如行情 API），传 K 线数组；顺序不限，内部按时间升序
-const klines = parseCsvFile('examples/cxkj_30min.csv');
-const b = analyze(klines, '长鑫科技(688825) 30分钟');
-
-a.bis.length;            // 10
-a.zss[0].zg;             // 60.6
-a.bsp[0].label;          // '三卖'
-a.last_div?.divergence;  // true
+version();                                    // 'v3.1.0'
+const klines: Kline[] = parseCsvFile('examples/cxkj_daily.csv');
+const a: Analysis = analyze(klines, '长鑫科技(688825) 日线');
+console.log(a.bis.length, a.zss.length, a.bsp.length);   // 10 2 2
+console.log(a.zss[0].zg, a.zss[0].zd, a.last_div?.divergence, a.macd.dif);
 ```
 
-CommonJS 同样可用：`const { analyzeCsv } = require('./packages/chanlun-node');`
+CommonJS 亦可：`const eng = require('@chanlun/engine')`。
 
-## API
+| 函数 | 说明 |
+|---|---|
+| `analyze(klines, label?)` | 分析 K 线数组（`{date, open, high, low, close, volume?}`），返回 `Analysis` |
+| `analyzeCsv(filePath, label?)` | 直接读 CSV 文件并分析（文件读取在 Rust 侧完成） |
+| `parseCsvFile(filePath)` | 解析 CSV 为 `Kline[]`（允许 BOM / CRLF / 可选 volume 列） |
+| `version()` | 引擎版本，如 `'v3.1.0'` |
+| `currentPlatformArchABI()` | 当前运行时的平台标识（如 `'darwin-arm64'`），排障用 |
 
-| 函数 | 返回 | 说明 |
-|---|---|---|
-| `version()` | `string` | 引擎版本，如 `'v3.0.0'` |
-| `analyzeCsv(filePath, label?)` | `Analysis` | 读取 CSV 文件分析；`label` 默认 `'标的'` |
-| `analyze(klines, label?)` | `Analysis` | 直接传 `Kline[]`；空数组抛错「K线为空」 |
-| `parseCsvFile(filePath)` | `Kline[]` | 解析 CSV 为 K 线数组（UTF-8 BOM / CRLF 兼容） |
+## 原生插件加载顺序
 
-`Analysis` 等全部类型见 `index.d.ts`；字段命名与 Rust 核心 / Python 接口 / `examples/*.expected.json` 一致（snake_case）。
+`index.js` 依次尝试：
 
-## 类型检查
+1. 同目录本地开发产物：`chanlun-node.<platformArchABI>.node`（`npm run build` 生成）或 `chanlun.node`（仓库 `scripts/build-bindings.sh` 生成）
+2. 平台子包：`@chanlun/engine-<platformArchABI>`
+3. 抛出带有平台标识与修复提示的错误
 
-`tests/ts/types_check.ts` 在 `strict` 下对 `index.d.ts` 做正向与反向（`@ts-expect-error`）校验：
+## 源码构建（仓库内）
 
 ```bash
-npx tsc -p tests/ts/tsconfig.json
+cd packages/chanlun-node
+npm install
+npm run build            # napi build --platform --release --cargo-cwd ../../crates/chanlun-node
+node ../../tests/test_node_api.mjs
 ```
 
-## 说明
+## 打包与发布（维护者）
 
-- 原生插件按平台编译，`chanlun.node` 不入库（见 `.gitignore`）；Release 附件提供 `chanlun-engine-3.0.0.tgz`（macOS arm64）。
-- 本包面向 Node 运行时，不适用于浏览器（浏览器端如需复用 Rust 核心，可基于 `chanlun-core` 增加 `wasm32` 目标）。
+```bash
+# 本地：打包主包 + 已构建的平台子包 → dist/npm/*.tgz
+node ../../scripts/pack-npm.mjs
+# CI：6 平台矩阵各自 napi build → 汇总 artifacts → pack-npm.mjs → tag 推送且配置 NPM_TOKEN 时 npm publish
+```
+
+`package.json` 的 `napi` 字段是平台清单的唯一来源（`napi.triples.additional`、`napi.name=chanlun-node`）；子包目录 `npm/<platformArchABI>/` 的结构与 napi-rs 官方 `napi create-npm-dir` / `napi artifacts` 一致。

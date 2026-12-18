@@ -9,7 +9,7 @@
     summarize(path, label)     -> str      人类可读摘要
     CLI: python3 chan_engine.py <csv> [--label 名称] [--json out.json]
 
-口径（v3.0.0，与历史 v2.1 双引擎逐字段一致）：
+口径（v3.1.0，与 v3.0.0 / v2.1 逐字段一致）：
   1. K线包含处理：方向由「前两根非包含K线」决定，端点取原始K线真实极值；
   2. 严格笔：端点原始K线间隔 ≥4（含端点共 5 根）、顶底交替、同向更极端则延伸端点；
   3. 中枢：三笔重叠成枢（ZG=min(高)、ZD=max(低)），后续笔与 [ZD,ZG] 有重叠则延伸，记录 GG/DD；
@@ -20,7 +20,7 @@
 
 依赖：`chanlun_rs` 原生扩展。安装方式（二选一）：
   pip install ./crates/chanlun-py          # 从仓库源码构建（需 Rust 工具链）
-  pip install chanlun_rs-3.0.0-*.whl       # Release 附件中的预编译 wheel
+  pip install chanlun_rs-3.1.0-*.whl       # Release 附件中的预编译 wheel
 """
 import argparse
 import json

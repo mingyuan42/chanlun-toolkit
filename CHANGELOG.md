@@ -2,6 +2,29 @@
 
 本项目遵循语义化版本；引擎版本号同时写入 Python `analyze()` 的 `engine_version` 字段。
 
+## [v3.1.0] — 2026-12-19
+
+**三端同源：新增 WebAssembly 目标（在线站点由内置 JS 引擎迁移到 Rust/WASM）+ npm 包更名为 scoped 包并拆分 6 个平台子包。** `chanlun-core` 算法零改动，与 v3.0.0 两份黄金样本逐字段一致（仅 `engine_version` 变为 `v3.1.0`）。
+
+### 新增
+- `crates/chanlun-wasm`：wasm-bindgen（`--target web`）绑定。导出 `engine_version()`、`analyze_klines_json(klines_json, label)`；返回值为标准 `Analysis` JSON 全部字段 + **附加字段** `macd_series{dif,dea,hist}`（逐 bar，4 位小数）、`dates[]`、`closes[]`、`raw_count`（附加字段仅在 WASM 层拼接，核心 schema 与黄金样本不变；WASM 无文件系统，不暴露 CSV 路径入口）。
+- `scripts/build-wasm.sh`：构建 WASM 包到 `packages/chanlun-wasm/pkg/`（`--sync-site` 同步到站点 `chanlun-studio/src/engine/wasm/`）。
+- `tests/test_wasm.mjs`：Node 22 中直接以 BufferSource 实例化 WASM，与黄金样本逐字段比对 + `macd_series` 与 `macd.hist/hist5` 对齐校验 + 乱序/错误输入鲁棒性。CI 新增 `wasm` job（按 `Cargo.lock` 固定 wasm-bindgen-cli 版本）。
+- `scripts/pack-npm.mjs`：读取 `package.json` 的 `napi.triples.additional` 作为平台清单（唯一来源），生成/对齐 `npm/<platformArchABI>/` 子包骨架（与 napi-rs 官方 `create-npm-dir` / `artifacts` 目录约定一致），同步主包 `optionalDependencies`，`npm pack` 产出主包 + 各平台子包 tgz。
+- CI 新增 `build-napi` 矩阵（6 平台：`aarch64-apple-darwin` / `x86_64-apple-darwin` / `x86_64-unknown-linux-gnu` / `x86_64-unknown-linux-musl` / `aarch64-unknown-linux-gnu` / `x86_64-pc-windows-msvc`）与 `pack-npm` job（汇总 artifacts → 打包 → tag 推送且配置 `NPM_TOKEN` 时发布到 npm）。
+
+### 变更
+- **npm 包改名**：`chanlun-engine` → **`@chanlun/engine`**（v3.0.0 未发布至公共 npm，改名无破坏性影响）；平台子包 `@chanlun/engine-<platformArchABI>`（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）作为 `optionalDependencies`，主包 `files` 不再包含 `.node`。
+- `packages/chanlun-node/index.js`：平台感知加载器——同目录开发产物 `chanlun-node.<abi>.node` / `chanlun.node` → 平台子包 `@chanlun/engine-<abi>` → 带平台标识的报错；新增 `currentPlatformArchABI()` 导出。
+- `packages/chanlun-node/package.json`：新增 `napi` 配置（`name=chanlun-node`、6 triples、`npmClient=npm`）与 `@napi-rs/cli` devDependency；脚本 `build` / `npm-dirs` / `artifacts` / `pack:all`。
+- **在线站点 `chanlun-studio`**：移除内置 JS 引擎（`src/engine/chan.js`），新增 `src/engine/rustEngine.js`（单例加载 WASM + 字段适配层：`merged_bars/fx_count/last_close` 重命名、`bsp` 的 `bi_idx/raw_index` 别名、`last_div` 组装、日线 `YYYY-MM-DD 00:00` → `YYYY-MM-DD` 归一化以对齐图表 X 轴）；页面标记升级为 `v3.1`（顶栏徽标、hero 说明、分析面板「结构引擎 v3.1.0 · Rust 核心 → WebAssembly 实时计算」、页脚链接指向 v3.1.0）。
+- 版本号统一 3.1.0（Cargo workspace / `chanlun-py` / `@chanlun/engine` / `ENGINE_VERSION`）；`examples/*.expected.json` 重生成；文档（README、`packages/*/README.md`、`crates/chanlun-py/README.md`）同步。
+
+### 已知限制
+- npm 公共发布未执行：需在仓库配置 `NPM_TOKEN` secret 并推送 `v*` tag，或本地 `npm publish`（子包先于或与主包一同发布）。
+- 本地（macOS arm64）仅验证 `darwin-arm64` 原生二进制；其余 5 平台由 CI 矩阵产出。
+- Python 预编译 wheel 仍为 `macOS arm64 / CPython 3.13`。
+
 ## [v3.0.0] — 2026-12-18
 
 **双引擎合并为单一 Rust 核心。** 算法只保留一份 Rust 实现，Python 与 TypeScript 通过原生绑定调用同一核心；两份黄金样本的输出与 v2.1 逐字段一致（仅 `engine_version` 由 `v2.1` 变为 `v3.0.0`）。

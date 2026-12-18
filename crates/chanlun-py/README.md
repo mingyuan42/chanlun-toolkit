@@ -9,7 +9,7 @@
 pip install ./crates/chanlun-py
 
 # 或安装 Release 附件里的预编译 wheel（对应平台 / Python 版本）
-pip install chanlun_rs-3.0.0-*.whl
+pip install chanlun_rs-3.1.0-*.whl
 ```
 
 ## 使用
@@ -18,7 +18,7 @@ pip install chanlun_rs-3.0.0-*.whl
 import json
 import chanlun_rs
 
-print(chanlun_rs.version())                         # "v3.0.0"
+print(chanlun_rs.version())                         # "v3.1.0"
 r = json.loads(chanlun_rs.analyze_csv_json("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 print(r["merged_bars"], r["fx_count"], len(r["bis"]), len(r["zss"]), len(r["bsp"]))
 

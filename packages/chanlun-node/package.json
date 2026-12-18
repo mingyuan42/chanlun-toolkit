@@ -1,26 +1,62 @@
 {
-  "name": "chanlun-engine",
-  "version": "3.0.0",
-  "description": "缠论结构引擎 chanlun-core 的 TypeScript/Node 接口：包含处理 · 分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点（napi-rs 原生插件）",
+  "name": "@chanlun/engine",
+  "version": "3.1.0",
+  "description": "缠论结构引擎 chanlun-core 的 TypeScript/Node 接口：包含处理 · 分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点（napi-rs 原生插件，多平台预编译）",
   "main": "index.js",
   "types": "index.d.ts",
   "files": [
     "index.js",
     "index.d.ts",
-    "README.md",
-    "chanlun.node"
+    "README.md"
   ],
   "engines": {
     "node": ">=18"
   },
+  "napi": {
+    "name": "chanlun-node",
+    "triples": {
+      "defaults": false,
+      "additional": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "x86_64-unknown-linux-musl",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ]
+    },
+    "npmClient": "npm"
+  },
+  "scripts": {
+    "build": "napi build --platform --release --cargo-cwd ../../crates/chanlun-node",
+    "build:debug": "napi build --platform --cargo-cwd ../../crates/chanlun-node",
+    "npm-dirs": "napi create-npm-dir -t .",
+    "artifacts": "napi artifacts",
+    "pack:all": "node ../../scripts/pack-npm.mjs"
+  },
+  "optionalDependencies": {
+    "@chanlun/engine-darwin-arm64": "3.1.0",
+    "@chanlun/engine-darwin-x64": "3.1.0",
+    "@chanlun/engine-linux-x64-gnu": "3.1.0",
+    "@chanlun/engine-linux-x64-musl": "3.1.0",
+    "@chanlun/engine-linux-arm64-gnu": "3.1.0",
+    "@chanlun/engine-win32-x64-msvc": "3.1.0"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^2.18.4"
+  },
   "keywords": [
     "chanlun",
+    "chan-theory",
     "a-share",
     "technical-analysis",
     "napi-rs",
     "rust"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/mingyuan42/chanlun-toolkit",

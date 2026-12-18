@@ -1,32 +1,55 @@
 'use strict';
 
 /**
- * chanlun-engine · 缠论结构引擎（TypeScript/Node 接口）
+ * @chanlun/engine · 缠论结构引擎（TypeScript/Node 接口）
  *
- * 加载同目录的 napi-rs 原生插件 chanlun.node（由 crates/chanlun-node 构建，脚本 scripts/build-bindings.sh）。
- * 原生层导出三个绑定：analyzeCsvNative / analyzeKlinesNative / version；本文件补齐读 CSV 的便捷方法。
+ * 原生插件由 crates/chanlun-node（Rust，napi-rs）编译，加载顺序：
+ *   1. 本地开发产物：同目录 chanlun-node.<platformArchABI>.node（napi build --platform 生成）
+ *      或 chanlun.node（scripts/build-bindings.sh 生成）
+ *   2. 平台子包：@chanlun/engine-<platformArchABI>（npm 安装时由 optionalDependencies 自动拉取）
+ * 原生层导出 analyzeCsvNative / analyzeKlinesNative / version；本文件补齐读 CSV 的便捷方法。
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
+/** 当前运行时的 platformArchABI，与 napi-rs 命名一致（darwin-arm64 / linux-x64-gnu / win32-x64-msvc …） */
+function currentPlatformArchABI() {
+  const { platform, arch } = process;
+  if (platform === 'darwin') return `darwin-${arch === 'x64' ? 'x64' : 'arm64'}`;
+  if (platform === 'win32') return `win32-${arch}-msvc`;
+  if (platform === 'linux') {
+    const report = typeof process.report?.getReport === 'function' ? process.report.getReport() : null;
+    const isMusl = !(report && report.header && report.header.glibcVersionRuntime);
+    return `linux-${arch}-${isMusl ? 'musl' : 'gnu'}`;
+  }
+  return `${platform}-${arch}`;
+}
+
 function loadNative() {
-  const candidates = [
-    // 平台专用产物（可选，便于同包内多 ABI 并存）
-    path.join(__dirname, `chanlun.${process.platform}-${process.arch}.node`),
+  const abi = currentPlatformArchABI();
+  const localCandidates = [
+    path.join(__dirname, `chanlun-node.${abi}.node`),
     path.join(__dirname, 'chanlun.node'),
   ];
-  for (const p of candidates) {
+  for (const p of localCandidates) {
     if (fs.existsSync(p)) return require(p);
   }
-  throw new Error(
-    '未找到原生插件 chanlun.node。请先构建：bash scripts/build-bindings.sh（需要 Rust 工具链），' +
-      '或安装 Release 附件中对应平台的预编译包。'
-  );
+  const pkg = `@chanlun/engine-${abi}`;
+  try {
+    return require(pkg);
+  } catch (e) {
+    throw new Error(
+      `未找到 @chanlun/engine 的原生插件（当前平台 ${abi}）。` +
+        `请确认平台包 ${pkg} 已安装（正常情况下由 optionalDependencies 自动安装）；` +
+        '或在仓库本地构建：cd packages/chanlun-node && npm run build（需要 Rust 工具链）。' +
+        `原始错误：${e && e.message}`
+    );
+  }
 }
 
 const native = loadNative();
 
-/** 引擎版本号，如 "v3.0.0" */
+/** 引擎版本号，如 "v3.1.0" */
 function version() {
   return native.version();
 }
@@ -93,4 +116,4 @@ function analyze(klines, label = '标的') {
   return native.analyzeKlinesNative(JSON.stringify(klines), String(label));
 }
 
-module.exports = { analyze, analyzeCsv, parseCsvFile, version };
+module.exports = { analyze, analyzeCsv, parseCsvFile, version, currentPlatformArchABI };

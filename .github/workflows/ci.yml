@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 jobs:
@@ -28,6 +29,28 @@ jobs:
       - name: Full regression (Rust CLI / Python / Node)
         run: bash tests/run_tests.sh
 
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: WASM crate unit tests (host target)
+        run: cargo test -p chanlun-wasm --lib
+      - name: Install wasm-bindgen-cli (version pinned to Cargo.lock)
+        run: |
+          VER=$(awk '/^name = "wasm-bindgen"$/{f=1;next} f&&/^version = /{gsub(/"/,"",$3);print $3;exit}' Cargo.lock)
+          echo "wasm-bindgen $VER"
+          cargo install wasm-bindgen-cli --version "$VER" --locked
+      - name: Build WebAssembly package
+        run: bash scripts/build-wasm.sh
+      - name: WASM regression (golden samples)
+        run: node tests/test_wasm.mjs
+
   ts-types:
     runs-on: ubuntu-latest
     steps:
@@ -37,3 +60,74 @@ jobs:
           node-version: "20"
       - name: Type-check index.d.ts under strict mode
         run: npx -y -p typescript@5 tsc -p tests/ts/tsconfig.json
+
+  # 多平台原生二进制：每个平台产出 chanlun-node.<platformArchABI>.node
+  build-napi:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-14, triple: aarch64-apple-darwin }
+          - { os: macos-13, triple: x86_64-apple-darwin }
+          - { os: ubuntu-latest, triple: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-latest, triple: x86_64-unknown-linux-musl, musl: true }
+          - { os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu }
+          - { os: windows-latest, triple: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install musl tools
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Install @napi-rs/cli
+        working-directory: packages/chanlun-node
+        run: npm install --no-save @napi-rs/cli@2.18.4
+      - name: Build platform binary
+        working-directory: packages/chanlun-node
+        run: npx napi build --platform --release --target ${{ matrix.triple }} --js false --dts .napi-types.d.ts --cargo-cwd ../../crates/chanlun-node
+      - name: Remove generated type stub (handwritten index.d.ts is authoritative)
+        working-directory: packages/chanlun-node
+        shell: bash
+        run: rm -f .napi-types.d.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-${{ matrix.triple }}
+          path: packages/chanlun-node/*.node
+
+  # 汇总各平台二进制 → 子包 @chanlun/engine-<abi> + 主包 @chanlun/engine；tag 推送且配置 NPM_TOKEN 时发布到 npm
+  pack-npm:
+    needs: build-napi
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: node-*
+          merge-multiple: true
+      - name: Pack main package + platform subpackages
+        run: node scripts/pack-npm.mjs --from-artifacts artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-packages
+          path: dist/npm/*.tgz
+      - name: Publish to npm
+        if: startsWith(github.ref, 'refs/tags/v') && env.NPM_TOKEN != ''
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
+          for d in packages/chanlun-node packages/chanlun-node/npm/*; do
+            (cd "$d" && npm publish --access public --no-git-checks)
+          done

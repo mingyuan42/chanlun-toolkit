@@ -1,0 +1,15 @@
+[package]
+name = "chanlun-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "chanlun-core 的 WebAssembly 接口（wasm-bindgen，--target web），供浏览器与 Node 直接加载"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+chanlun-core = { path = "../chanlun-core" }
+wasm-bindgen = "0.2"
+serde_json = "1"

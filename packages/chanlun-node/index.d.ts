@@ -1,5 +1,5 @@
 /**
- * chanlun-engine · 缠论结构引擎 TypeScript 类型声明（v3.0.0）
+ * @chanlun/engine · 缠论结构引擎 TypeScript 类型声明（v3.1.0）
  *
  * 输出字段统一 snake_case，与 Rust 核心 / Python 接口 / examples/*.expected.json 一致。
  */
@@ -172,7 +172,7 @@ export interface Analysis {
   div: Div | null;
 }
 
-/** 引擎版本号，如 "v3.0.0" */
+/** 引擎版本号，如 "v3.1.0" */
 export function version(): string;
 
 /**

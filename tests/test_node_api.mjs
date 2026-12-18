@@ -48,7 +48,7 @@ function check(actual, golden, what) {
 }
 
 console.log(`chanlun-engine ${eng.version()} (${process.platform}-${process.arch}, node ${process.version})`);
-if (eng.version() !== 'v3.0.0') { failed++; console.error('版本号异常: ' + eng.version()); }
+if (eng.version() !== 'v3.1.0') { failed++; console.error('版本号异常: ' + eng.version()); }
 
 const cases = [
   ['examples/cxkj_daily.csv', '长鑫科技(688825) 日线', 'examples/cxkj_daily.expected.json'],

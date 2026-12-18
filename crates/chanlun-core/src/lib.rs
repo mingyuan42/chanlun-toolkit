@@ -17,7 +17,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const ENGINE_VERSION: &str = "v3.0.0";
+pub const ENGINE_VERSION: &str = "v3.1.0";
 
 /* ============================ 参数与输入 ============================ */
 
