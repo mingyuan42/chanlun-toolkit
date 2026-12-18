@@ -106,6 +106,8 @@ jobs:
     needs: build-napi
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -124,10 +126,8 @@ jobs:
           path: dist/npm/*.tgz
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/v') && env.NPM_TOKEN != ''
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
-          for d in packages/chanlun-node packages/chanlun-node/npm/*; do
+          for d in packages/chanlun-node/npm/* packages/chanlun-node; do
             (cd "$d" && npm publish --access public --no-git-checks)
           done
