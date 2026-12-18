@@ -1,4 +1,4 @@
-name: engine-consistency
+name: ci
 
 on:
   push:
@@ -6,25 +6,34 @@ on:
   pull_request:
 
 jobs:
-  js-python-parity:
+  rust-python-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python build/test deps
+        run: pip install maturin pandas
+      - name: Rust fmt-agnostic build + tests (core)
+        run: cargo test -p chanlun-core
+      - name: Build bindings (PyO3 wheel + napi-rs addon)
+        run: bash scripts/build-bindings.sh
+      - name: Install Python extension
+        run: pip install dist/wheels/chanlun_rs-*.whl
+      - name: Full regression (Rust CLI / Python / Node)
+        run: bash tests/run_tests.sh
+
+  ts-types:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install Python deps
-        run: pip install pandas
-      - name: Syntax check
-        run: |
-          python3 -m py_compile skill/a-share-chan-report/scripts/chan_engine.py skill/a-share-chan-report/scripts/build_report.py
-          node --check engine/js/chan.js
-          node --check engine/js/demo.mjs
-          node --check tests/compare_engines.mjs
-      - name: JS engine CLI smoke test
-        run: node engine/js/demo.mjs examples/cxkj_daily.csv --label "长鑫科技(688825) 日线" > /dev/null
-      - name: Dual-engine parity + golden regression
-        run: bash tests/run_tests.sh
+      - name: Type-check index.d.ts under strict mode
+        run: npx -y -p typescript@5 tsc -p tests/ts/tsconfig.json

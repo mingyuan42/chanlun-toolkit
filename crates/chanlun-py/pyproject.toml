@@ -1,0 +1,26 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "chanlun-rs"
+dynamic = ["version"]
+description = "缠论结构引擎 chanlun-core 的 Python 接口：分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+readme = "README.md"
+authors = [{ name = "mingyuan42" }]
+keywords = ["chanlun", "a-share", "technical-analysis", "rust"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.urls]
+Repository = "https://github.com/mingyuan42/chanlun-toolkit"
+
+[tool.maturin]
+module-name = "chanlun_rs"
+features = ["pyo3/extension-module"]
+strip = true

@@ -1,0 +1,29 @@
+{
+  "name": "chanlun-engine",
+  "version": "3.0.0",
+  "description": "缠论结构引擎 chanlun-core 的 TypeScript/Node 接口：包含处理 · 分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点（napi-rs 原生插件）",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "chanlun.node"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "chanlun",
+    "a-share",
+    "technical-analysis",
+    "napi-rs",
+    "rust"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mingyuan42/chanlun-toolkit",
+    "directory": "packages/chanlun-node"
+  }
+}

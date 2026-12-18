@@ -1,10 +1,23 @@
-# 依赖与产物
-node_modules/
+# Rust 构建产物
+target/
+**/*.rs.bk
+
+# 构建/打包产物（由 scripts/build-bindings.sh 生成）
 dist/
+*.whl
+packages/chanlun-node/chanlun.node
+packages/chanlun-node/chanlun.*.node
+*.tgz
+
+# Python
 __pycache__/
 *.pyc
 .venv/
 venv/
+*.egg-info/
+
+# 依赖与缓存
+node_modules/
 
 # 系统与编辑器
 .DS_Store
@@ -15,5 +28,4 @@ Thumbs.db
 
 # 临时产物
 *.log
-/tmp/
 *.png

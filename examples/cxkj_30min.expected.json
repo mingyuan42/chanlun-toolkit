@@ -1,5 +1,5 @@
 {
-  "engine_version": "v2.1",
+  "engine_version": "v3.0.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -870,7 +870,7 @@
       "end": "2026-12-18 11:30",
       "start_px": 40.32,
       "end_px": 41.73,
-      "green": 0,
+      "green": 0.0,
       "red": 0.94,
       "min": 0.0,
       "max": 0.286,
@@ -881,7 +881,7 @@
       "end": "2026-12-17 10:00",
       "start_px": 39.7,
       "end_px": 40.84,
-      "green": 0,
+      "green": 0.0,
       "red": 0.23,
       "min": 0.0,
       "max": 0.056,

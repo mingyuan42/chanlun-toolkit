@@ -1,0 +1,16 @@
+[package]
+name = "chanlun-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "chanlun-core 的 Python 接口（PyO3 扩展模块 chanlun_rs）"
+
+[lib]
+name = "chanlun_rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+chanlun-core = { path = "../chanlun-core" }
+pyo3 = { version = "0.23", features = ["extension-module"] }
+serde_json = "1"
