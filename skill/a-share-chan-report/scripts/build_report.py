@@ -1,13 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""基于缠论分析结果 + 人工研判 JSON，套用 HTML 模板生成 ECharts 研报，
-并执行内联 JS 语法自检（node --check）。支持日线主图 + 可选 30 分钟副图。
+"""基于缠论分析结果 + 人工研判 JSON，套用 HTML 模板生成 ECharts 多级别研报，
+并执行内联 JS 语法自检（node --check）。
+
+支持 周线 / 日线 / 30 分钟 / 5 分钟 四个级别（任意子集），按「大级别定方向、
+小级别找买卖点」组织：结构快照 → 多级别联立（短线 / 中线 / 长线）→ 情景推演
+→ 各级别图表与买卖点 / 笔序列 → 多级别背驰与买卖点 → 关键价位。
 
 用法：
+  # 四级别（推荐，--level 可重复，KEY ∈ week|day|m30|m5）
   python3 build_report.py \
-      --csv <kline.csv> --analysis <analysis.json> \
-      [--csv30 <kline30.csv> --analysis30 <analysis30.json>] \
-      --narrative <narrative.json> --template <report_template.html> --out <output.html>
+      --level week:周线:week.csv:week_analysis.json \
+      --level day:日线:day.csv:day_analysis.json \
+      --level m30:30分钟:m30.csv:m30_analysis.json \
+      --level m5:5分钟:m5.csv:m5_analysis.json \
+      --narrative narrative.json --template report_template.html --out report.html
+
+  # 兼容旧用法：日线 + 可选 30 分钟
+  python3 build_report.py --csv day.csv --analysis day.json \
+      [--csv30 m30.csv --analysis30 m30.json] \
+      --narrative narrative.json --template report_template.html --out report.html
 
 narrative.json 字段见 references/narrative_schema.md。
 """
@@ -18,21 +30,70 @@ import re
 import subprocess
 import pandas as pd
 
+# 级别定义：展示顺序固定为 大 → 小（长线 → 超短线）
+LEVEL_DEFS = {
+    'week': {
+        'name': '周线', 'role': '长线', 'en': 'WEEKLY · LONG-TERM TREND',
+        'prefix': 'W_', 'zlabel': '周线中枢',
+        'color': '#0f766e', 'area_color': 'rgba(15,118,110,0.09)',
+        'area_border': 'rgba(15,118,110,0.32)', 'line_color': 'rgba(15,118,110,0.62)',
+        'max_bi': 12, 'bi_labels': False, 'dom': 'klineW', 'dom_macd': 'macdW',
+        'interval': 10,
+    },
+    'day': {
+        'name': '日线', 'role': '中线', 'en': 'DAILY · MEDIUM-TERM STRUCTURE',
+        'prefix': 'D_', 'zlabel': '日线中枢',
+        'color': '#1a5fb4', 'area_color': 'rgba(26,95,180,0.09)',
+        'area_border': 'rgba(26,95,180,0.32)', 'line_color': 'rgba(26,95,180,0.62)',
+        'max_bi': 12, 'bi_labels': False, 'dom': 'klineD', 'dom_macd': 'macdD',
+        'interval': 10,
+    },
+    'm30': {
+        'name': '30 分钟', 'role': '短线', 'en': '30-MIN · SHORT-TERM STRUCTURE',
+        'prefix': 'M30_', 'zlabel': '30分中枢',
+        'color': '#8e44ad', 'area_color': 'rgba(142,68,173,0.08)',
+        'area_border': 'rgba(142,68,173,0.34)', 'line_color': 'rgba(142,68,173,0.62)',
+        'max_bi': 10, 'bi_labels': False, 'dom': 'kline30', 'dom_macd': 'macd30',
+        'interval': 30,
+    },
+    'm5': {
+        'name': '5 分钟', 'role': '超短线', 'en': '5-MIN · INTRADAY STRUCTURE',
+        'prefix': 'M5_', 'zlabel': '5分中枢',
+        'color': '#b45309', 'area_color': 'rgba(180,83,9,0.09)',
+        'area_border': 'rgba(180,83,9,0.34)', 'line_color': 'rgba(180,83,9,0.62)',
+        'max_bi': 10, 'bi_labels': False, 'dom': 'kline5', 'dom_macd': 'macd5',
+        'interval': 40,
+    },
+}
+LEVEL_ORDER = ['week', 'day', 'm30', 'm5']
 
-def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日线中枢', max_bi_points=12, bi_labels=True):
-    """生成一组图表的 JS 数据数组。prefix 用于多周期区分（如 'M30_'）。
 
-    输出三组缠论结构标注数据：
-      - MARKAREA：中枢区间（带文字标签"中枢N 区间"）
-      - MARKLINES：中枢上下沿水平线（ZG/ZD），窄中枢也能看清
-      - BIPOINTS：笔的顶底分型点（顶绿倒三角 / 底红正三角）
+def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日线中枢',
+                  max_bi_points=12, bi_labels=True):
+    """生成一个级别的图表 JS 数据数组（DATES/OHLC/VOLS/DIF/DEA/HIST/BILINE/
+    BIPOINTS/BSPOINTS/MARKLINES/MARKAREA），全部带 prefix 以便多级别共存。
+
+    日期键自动去歧义：分钟级用 MM-DD HH:MM，日线用 MM-DD；若跨度超过一年
+    （如周线）MM-DD 会重复，则改用 YYYY-MM-DD 作为键与标签。
     """
     df = pd.read_csv(csv_path)
     df['date'] = pd.to_datetime(df['date'])
     df = df.set_index('date').sort_index()
 
     has_time = (df.index.hour != 0).any() or (df.index.minute != 0).any()
-    fmt = '%m-%d %H:%M' if has_time else '%m-%d'
+    full = [d.strftime('%Y-%m-%d %H:%M') if has_time else d.strftime('%Y-%m-%d')
+            for d in df.index]
+    if has_time:
+        fmt = '%m-%d %H:%M'
+        key_of = lambda dt: dt[5:16]
+    else:
+        md = [s[5:10] for s in full]
+        if len(set(md)) < len(md):
+            fmt = '%Y-%m-%d'
+            key_of = lambda dt: dt[:10]
+        else:
+            fmt = '%m-%d'
+            key_of = lambda dt: dt[5:10]
     dates = [d.strftime(fmt) for d in df.index]
 
     ohlc = [[round(r.open, 2), round(r.close, 2), round(r.low, 2), round(r.high, 2)]
@@ -44,12 +105,12 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
     dea = dif.ewm(span=9, adjust=False).mean()
     hist = (dif - dea) * 2
 
-    idx = {d.strftime(fmt): i for i, d in enumerate(df.index)}
+    idx = {d: i for i, d in enumerate(dates)}
     bis = analysis.get('bis', [])
     biline = []
     for b in bis:
         for node in (b['start'], b['end']):
-            key = node['dt'][5:16] if has_time else node['dt'][5:10]
+            key = key_of(node['dt'])
             if key in idx:
                 biline.append([key, node['price']])
 
@@ -58,7 +119,7 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
     seen = set()
     for b in bis[-max_bi_points:]:
         for node in (b['start'], b['end']):
-            key = node['dt'][5:16] if has_time else node['dt'][5:10]
+            key = key_of(node['dt'])
             if key not in idx or key in seen:
                 continue
             seen.add(key)
@@ -67,10 +128,10 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
             bipoints.append({
                 'value': [key, node['price']],
                 'symbol': 'triangle',
-                'symbolRotate': 0 if is_top else 180,  # 顶朝上标记高点、底朝下标记低点
+                'symbolRotate': 0 if is_top else 180,
                 'symbolSize': 11,
                 'itemStyle': {'color': col, 'borderColor': '#fff', 'borderWidth': 1},
-                'label': {'show': bi_labels, 'formatter': f"{node['price']:.2f}",
+                'label': {'show': bi_labels and not has_time, 'formatter': f"{node['price']:.2f}",
                           'position': 'top' if is_top else 'bottom',
                           'fontSize': 10, 'fontWeight': 'bold', 'color': col},
             })
@@ -78,7 +139,7 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
     # 买卖点：按引擎 bsp 标注，valid 实心、invalidated 淡化；买红/卖绿
     bsp_points = []
     for b in analysis.get('bsp', []):
-        key = b['dt'][5:16] if has_time else b['dt'][5:10]
+        key = key_of(b['dt'])
         if key not in idx:
             continue
         is_buy = b.get('dir') == 'buy'
@@ -95,7 +156,8 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
             'itemStyle': {'color': '#ffffff' if invalid else col, 'borderColor': col,
                           'borderWidth': 1.6, 'opacity': 0.9 if invalid else 1},
             'label': {
-                'show': not invalid, 'formatter': b['label'],
+                'show': not invalid,
+                'formatter': b['label'],
                 'position': 'bottom' if is_buy else 'top', 'distance': 4,
                 'fontSize': 9.5, 'fontWeight': 'bold',
                 'color': '#94a3b8' if invalid else col,
@@ -108,37 +170,37 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
     markarea = []
     marklines = []
     for i, z in enumerate(analysis.get('zss', [])):
-        sd = z['start_dt'][5:16] if has_time else z['start_dt'][5:10]
-        ed = z['end_dt'][5:16] if has_time else z['end_dt'][5:10]
+        sd = key_of(z['start_dt'])
+        ed = key_of(z['end_dt'])
         zname = f"{zlabel}{i+1} {z['zd']:.2f}-{z['zg']:.2f}"
         markarea.append([
             {'name': zname, 'xAxis': sd, 'yAxis': z['zd'],
-             'label': {'show': True, 'formatter': f"中枢{i+1}", 'position': 'insideTop',
-                       'color': zcolor, 'fontSize': 11, 'fontWeight': 'bold'}},
+             'label': {'show': True, 'formatter': f"中枢{i+1}",
+                       'position': 'insideTop', 'distance': 2,
+                       'color': zcolor, 'fontSize': 10.5, 'fontWeight': 'bold',
+                       'backgroundColor': 'rgba(255,255,255,0.78)', 'padding': [0, 3],
+                       'borderRadius': 2}},
             {'xAxis': ed, 'yAxis': z['zg']},
         ])
-        marklines.append({'yAxis': round(z['zg'], 2),
-                          'label': {'formatter': f"ZG {z['zg']:.2f}", 'position': 'insideEndTop',
-                                    'color': zcolor, 'fontSize': 10, 'fontWeight': 'bold'}})
-        marklines.append({'yAxis': round(z['zd'], 2),
-                          'label': {'formatter': f"ZD {z['zd']:.2f}", 'position': 'insideEndBottom',
-                                    'color': zcolor, 'fontSize': 10, 'fontWeight': 'bold'}})
+        marklines.append({'yAxis': round(z['zg'], 2), 'label': {'show': False}})
+        marklines.append({'yAxis': round(z['zd'], 2), 'label': {'show': False}})
 
-    def arr(name, val):
-        return f'const {prefix}{name}=' + json.dumps(val, ensure_ascii=False) + ';'
-
+    def arr(name, val, const=False):
+        kw = 'const' if const else 'let'
+        return f'{kw} {prefix}{name}=' + json.dumps(val, ensure_ascii=False) + ';'
+    # 用 const 避免污染全局 let；多级别各用独立前缀
     lines = [
-        arr('DATES', dates), arr('OHLC', ohlc), arr('VOLS', vols),
-        arr('DIF', [round(float(x), 3) for x in dif]),
-        arr('DEA', [round(float(x), 3) for x in dea]),
-        arr('HIST', [round(float(x), 3) for x in hist]),
-        arr('BILINE', biline),
-        arr('BIPOINTS', bipoints),
-        arr('BSPOINTS', bsp_points),
-        arr('MARKLINES', marklines),
-        f'const {prefix}MARKAREA=' + json.dumps(markarea, ensure_ascii=False) + ';',
+        arr('DATES', dates, True), arr('OHLC', ohlc, True), arr('VOLS', vols, True),
+        arr('DIF', [round(float(x), 3) for x in dif], True),
+        arr('DEA', [round(float(x), 3) for x in dea], True),
+        arr('HIST', [round(float(x), 3) for x in hist], True),
+        arr('BILINE', biline, True),
+        arr('BIPOINTS', bipoints, True),
+        arr('BSPOINTS', bsp_points, True),
+        arr('MARKLINES', marklines, True),
+        arr('MARKAREA', markarea, True),
     ]
-    return '\n'.join(lines), markarea
+    return '\n'.join(lines)
 
 
 def _has_time_dt(dt_list):
@@ -151,7 +213,7 @@ def _fmt_dt(s, has_time):
 
 def bi_rows_html(bis, n=8):
     if not bis:
-        return ''
+        return '<tr><td colspan="4" class="muted">无笔</td></tr>'
     has_time = _has_time_dt([b['start']['dt'] for b in bis] + [b['end']['dt'] for b in bis])
     rows = []
     for b in bis[-n:]:
@@ -163,49 +225,87 @@ def bi_rows_html(bis, n=8):
             f"<td class=\"mono\">{_fmt_dt(b['end']['dt'], has_time)} "
             f"<span class=\"muted\">{b['end']['type']} {b['end']['price']}</span></td>"
             f"<td><span class=\"{dcls}\">{dlab}</span></td>"
-            f"<td class=\"num\">{b['chg_pct']:+.1f}%</td></tr>")
+            f"<td class=\"num\">{b['chg_pct']:+.2f}%</td></tr>")
     return '\n'.join(rows)
 
 
-def overview_rows_html(analysis, a30=None):
-    """结构快照表（引擎 v4 字段自动汇总，无需 narrative 提供）。"""
-    items = [('日线', analysis)]
-    if a30 is not None:
-        items.append(('30 分钟', a30))
+def _kind_txt(an):
+    trend = an.get('trend') or {}
+    kind = trend.get('kind', '—')
+    kind_cn = {'uptrend': '上涨趋势', 'downtrend': '下跌趋势',
+               'consolidation': '盘整 / 中枢扩展'}.get(kind, '')
+    pos_cn = {'above': '中枢上方', 'inside': '中枢内部',
+              'below': '中枢下方', 'none': '—'}.get(trend.get('last_zs_pos', ''), '')
+    txt = f"<b>{kind}</b>"
+    if kind_cn:
+        txt += f"<br><span class=\"muted\">{kind_cn} · 收盘{pos_cn}"
+        if trend.get('last_zs_pct') is not None:
+            txt += f" {trend['last_zs_pct']:+.2f}%"
+        txt += "</span>"
+    return txt
+
+
+def _seg_txt(an):
+    segs = an.get('segs') or []
+    if not segs:
+        return '—'
+    s = segs[-1]
+    return (f"{len(segs)} 段 · 末段 {s['dir']} {s['start_bi']}~{s['end_bi']} · "
+            f"<span class=\"mono\">{s['basis']}</span>"
+            f"（{'已确认' if s['confirmed'] else '待确认'}）")
+
+
+def _bsp_summary(an):
+    bsp = an.get('bsp') or []
+    if not bsp:
+        return '—'
+    n_valid = sum(1 for x in bsp if x.get('status') == 'valid')
+    n_inv = sum(1 for x in bsp if x.get('status') == 'invalidated')
+    return (f"<b>{len(bsp)}</b> 条<br><span class=\"muted\">valid {n_valid} / "
+            f"invalidated {n_inv}</span>")
+
+
+def overview_rows_html(levels):
+    """结构快照表（引擎 v4 字段自动汇总，无需 narrative 提供）。levels: [(key, name, analysis)]"""
     rows = []
-    for name, an in items:
-        segs = an.get('segs') or []
-        if segs:
-            s = segs[-1]
-            seg_txt = (f"{len(segs)} 段 · 末段 {s['dir']} {s['start_bi']}~{s['end_bi']} · "
-                       f"<span class=\"mono\">{s['basis']}</span>"
-                       f"（{'已确认' if s['confirmed'] else '待确认'}）")
-        else:
-            seg_txt = '—'
-        trend = an.get('trend') or {}
-        kind = trend.get('kind', '—')
-        kind_cn = {'uptrend': '上涨趋势', 'downtrend': '下跌趋势',
-                   'consolidation': '盘整 / 扩展'}.get(kind, '')
-        pos_cn = {'above': '中枢上方', 'inside': '中枢内部',
-                  'below': '中枢下方', 'none': '—'}.get(trend.get('last_zs_pos', ''), '')
-        trend_txt = f"<b>{kind}</b>"
-        if kind_cn:
-            trend_txt += f"<br><span class=\"muted\">{kind_cn} · 收盘{pos_cn}"
-            if trend.get('last_zs_pct') is not None:
-                trend_txt += f" {trend['last_zs_pct']:+.2f}%"
-            trend_txt += "</span>"
-        bsp = an.get('bsp') or []
-        n_valid = sum(1 for x in bsp if x.get('status') == 'valid')
-        n_inv = sum(1 for x in bsp if x.get('status') == 'invalidated')
-        bsp_txt = (f"<b>{len(bsp)}</b> 条<br><span class=\"muted\">valid {n_valid} / "
-                   f"invalidated {n_inv}</span>") if bsp else '—'
+    for key, name, an in levels:
         rows.append(
-            f"<tr><td><b>{name}</b></td>"
+            f"<tr><td><b>{name}</b><br><span class=\"muted\">{LEVEL_DEFS[key]['role']}</span></td>"
             f"<td class=\"num\">{an.get('bars', 0)} / {an.get('merged_bars', 0)}</td>"
             f"<td class=\"num\">{an.get('fx_count', 0)}</td>"
             f"<td class=\"num\">{len(an.get('bis', []))}</td>"
             f"<td class=\"num\">{len(an.get('zss', []))}</td>"
-            f"<td>{seg_txt}</td><td>{trend_txt}</td><td>{bsp_txt}</td></tr>")
+            f"<td>{_seg_txt(an)}</td><td>{_kind_txt(an)}</td><td>{_bsp_summary(an)}</td></tr>")
+    return '\n'.join(rows)
+
+
+def matrix_rows_html(levels, nar):
+    """多级别联立矩阵：结构列自动生成 + 「推演含义」列取 narrative 的 cell_<key>。"""
+    rows = []
+    for key, name, an in levels:
+        d = LEVEL_DEFS[key]
+        bsp = an.get('bsp') or []
+        if bsp:
+            valid_bsp = [x for x in bsp if x.get('status') == 'valid']
+            b = valid_bsp[-1] if valid_bsp else bsp[-1]
+            cls = 'b-buy' if b.get('dir') == 'buy' else 'b-sell'
+            has_time = _has_time_dt([b['dt']])
+            st_txt = 'valid' + ('' if b.get('confirmed', True) else ' · 待确认')
+            n_valid = len(valid_bsp)
+            n_inv = sum(1 for x in bsp if x.get('status') == 'invalidated')
+            latest = (f"<span class=\"badge {cls}\">{b['label']}</span> "
+                      f"<span class=\"mono\">{_fmt_dt(b['dt'], has_time)}</span> @ "
+                      f"<b>{b['price']:.2f}</b><br><span class=\"muted\">{st_txt} · "
+                      f"valid {n_valid} / invalidated {n_inv}</span>")
+        else:
+            latest = '—'
+        cell = nar.get(f'cell_{key}', '') or '—'
+        rows.append(
+            f"<tr><td><b>{name}</b><br><span class=\"muted\">{d['role']}</span></td>"
+            f"<td>{_kind_txt(an)}</td>"
+            f"<td>{_seg_txt(an)}</td>"
+            f"<td>{latest}</td>"
+            f"<td>{cell}</td></tr>")
     return '\n'.join(rows)
 
 
@@ -220,6 +320,8 @@ def bsp_rows_html(analysis):
         dcls = 'b-buy' if b.get('dir') == 'buy' else 'b-sell'
         if b.get('status') == 'invalidated':
             st = '<span class="badge b-invalid">invalidated</span>'
+        elif not b.get('confirmed', True):
+            st = '<span class="badge b-wait">valid · 待确认</span>'
         else:
             st = '<span class="badge b-ok">valid</span>'
         inv = b.get('invalidated_dt')
@@ -245,10 +347,35 @@ def js_check(js_text):
         return None, '未找到 node，跳过语法自检（请人工核验）'
 
 
+def parse_level_specs(args):
+    """返回按 LEVEL_ORDER 排序的 [(key, name, csv, analysis_json_path)]。"""
+    raw = []
+    if args.level:
+        for spec in args.level:
+            parts = spec.split(':', 3)
+            if len(parts) != 4:
+                raise SystemExit(f"--level 需要 KEY:NAME:CSV:JSON，收到: {spec}")
+            key, name, csv, js = parts
+            if key not in LEVEL_DEFS:
+                raise SystemExit(f"--level KEY 必须是 {LEVEL_ORDER} 之一，收到: {key}")
+            raw.append((key, name, csv, js))
+    else:
+        raw.append(('day', '日线', args.csv, args.analysis))
+        if args.csv30 and args.analysis30:
+            raw.append(('m30', '30 分钟', args.csv30, args.analysis30))
+    seen = [r[0] for r in raw]
+    if len(set(seen)) != len(seen):
+        raise SystemExit(f"--level 存在重复级别: {seen}")
+    raw.sort(key=lambda r: LEVEL_ORDER.index(r[0]))
+    return raw
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--csv', required=True)
-    ap.add_argument('--analysis', required=True)
+    ap.add_argument('--level', action='append', default=[], metavar='KEY:NAME:CSV:JSON',
+                    help='级别规格，可重复；KEY ∈ week|day|m30|m5')
+    ap.add_argument('--csv', default=None, help='（兼容旧用法）日线 CSV')
+    ap.add_argument('--analysis', default=None, help='（兼容旧用法）日线分析 JSON')
     ap.add_argument('--csv30', default=None)
     ap.add_argument('--analysis30', default=None)
     ap.add_argument('--narrative', required=True)
@@ -256,29 +383,59 @@ def main():
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
 
-    with open(args.analysis, encoding='utf-8') as f:
-        analysis = json.load(f)
+    specs = parse_level_specs(args)
     with open(args.narrative, encoding='utf-8') as f:
         nar = json.load(f)
     with open(args.template, encoding='utf-8') as f:
         tpl = f.read()
 
-    data_js, markarea = build_data_js(args.csv, analysis, '',
-                                      zcolor='#1a5fb4', zlabel='日线中枢')
+    levels = []      # [(key, name, analysis)]
+    data_chunks = []
+    mounts = []
+    for key, name, csv_path, an_path in specs:
+        d = LEVEL_DEFS[key]
+        with open(an_path, encoding='utf-8') as f:
+            an = json.load(f)
+        levels.append((key, name, an))
+        data_chunks.append(build_data_js(
+            csv_path, an, prefix=d['prefix'], zcolor=d['color'], zlabel=d['zlabel'],
+            max_bi_points=d['max_bi'], bi_labels=d['bi_labels']))
+        p = d['prefix']
+        mounts.append(
+            "mountLevel(['%s','%s'],{dates:%sDATES,ohlc:%sOHLC,vols:%sVOLS,dif:%sDIF,dea:%sDEA,"
+            "hist:%sHIST,biline:%sBILINE,bipoints:%sBIPOINTS,bspoints:%sBSPOINTS,"
+            "markArea:%sMARKAREA,markLines:%sMARKLINES,color:'%s',areaColor:'%s',"
+            "areaBorder:'%s',lineColor:'%s'},%d,'chanlun-%s');" % (
+                d['dom'], d['dom_macd'], p, p, p, p, p, p, p, p, p, p, p,
+                d['color'], d['area_color'], d['area_border'], d['line_color'],
+                d['interval'], key))
+        intro_v = nar.get(f'intro_{key}') or nar.get(
+            {'day': 'chart_note', 'm30': 'm30_summary'}.get(key, ''), '')
+        note_v = nar.get(f'note_{key}') or nar.get(
+            {'day': 'chart_note', 'm30': 'm30_divergence'}.get(key, ''), '')
+        tpl = tpl.replace('__INTRO_%s__' % key.upper(), intro_v)
+        tpl = tpl.replace('__NOTE_%s__' % key.upper(), note_v)
+        tpl = tpl.replace('__%sBSP_ROWS__' % p, bsp_rows_html(an))
+        tpl = tpl.replace('__%sBI_ROWS__' % p, bi_rows_html(an.get('bis', [])))
 
-    has_30 = bool(args.csv30 and args.analysis30)
-    a30 = None
-    if has_30:
-        with open(args.analysis30, encoding='utf-8') as f:
-            a30 = json.load(f)
-        data_js30, markarea30 = build_data_js(args.csv30, a30, 'M30_',
-                                              zcolor='#8e44ad', zlabel='30分中枢', max_bi_points=10,
-                                              bi_labels=False)
-        data_js += '\n' + data_js30
-        tpl = tpl.replace('__M30_BI_ROWS__', bi_rows_html(a30.get('bis', [])))
-        tpl = tpl.replace('__M30_BSP_ROWS__', bsp_rows_html(a30))
-    else:
-        tpl = re.sub(r'<!--M30_START-->.*?<!--M30_END-->', '', tpl, flags=re.S)
+    present = {k for k, _, _ in levels}
+    # 未提供的级别：移除其区块
+    for key in LEVEL_ORDER:
+        if key not in present:
+            tpl = re.sub(r'<!--LVL_%s_START-->.*?<!--LVL_%s_END-->' % (key.upper(), key.upper()),
+                         '', tpl, flags=re.S)
+
+    # 章节编号：01 快照 / 02 联立 / 03 推演 / 04.. 各级别 / 之后 背驰、价位
+    secno = {}
+    n = 4
+    for key in LEVEL_ORDER:
+        if key in present:
+            secno[key] = f"{n:02d}"
+            n += 1
+    secno['div'] = f"{n:02d}"
+    secno['level'] = f"{n + 1:02d}"
+    for key, no in secno.items():
+        tpl = tpl.replace('__SECNO_%s__' % key.upper(), no)
 
     mapping = {
         '__TITLE__': nar.get('title', '缠论走势分析'),
@@ -287,14 +444,16 @@ def main():
         '__VERDICT__': nar.get('verdict', ''),
         '__TLDR_ITEMS__': nar.get('tldr_items', ''),
         '__KPI_CARDS__': nar.get('kpi_cards', ''),
-        '__CHART_NOTE__': nar.get('chart_note', ''),
-        '__OVERVIEW_ROWS__': overview_rows_html(analysis, a30),
-        '__STEP1__': nar.get('step1', ''),
-        '__STEP2__': nar.get('step2', ''),
-        '__STEP3__': nar.get('step3', ''),
-        '__STEP4__': nar.get('step4', ''),
-        '__BI_ROWS__': bi_rows_html(analysis.get('bis', [])),
-        '__BI_NOTE__': nar.get('bi_note', ''),
+        '__OVERVIEW_ROWS__': overview_rows_html(levels),
+        '__LEVEL_MATRIX_ROWS__': matrix_rows_html(levels, nar),
+        '__VIEW_SHORT_TAG__': nar.get('short_tag', '—'),
+        '__VIEW_SHORT_TEXT__': nar.get('short_text', ''),
+        '__VIEW_MID_TAG__': nar.get('mid_tag', '—'),
+        '__VIEW_MID_TEXT__': nar.get('mid_text', ''),
+        '__VIEW_LONG_TAG__': nar.get('long_tag', '—'),
+        '__VIEW_LONG_TEXT__': nar.get('long_text', ''),
+        '__RESONANCE__': nar.get('resonance', ''),
+        '__SCENARIO_ROWS__': nar.get('scenario_rows', ''),
         '__DIV_TITLE__': nar.get('div_title', '背驰验证'),
         '__DIV_TABLE__': nar.get('div_table', ''),
         '__DIV_TEXT__': nar.get('div_text', ''),
@@ -302,17 +461,14 @@ def main():
         '__BP_TEXT__': nar.get('bp_text', ''),
         '__LEVEL_ROWS__': nar.get('level_rows', ''),
         '__LEVEL_NOTE__': nar.get('level_note', ''),
-        '__M30_SUMMARY__': nar.get('m30_summary', ''),
-        '__M30_DIVERGENCE__': nar.get('m30_divergence', ''),
-        '__M30_RESONANCE__': nar.get('m30_resonance', ''),
         '__RISK_ITEMS__': nar.get('risk_items', ''),
-        '__DATA__': data_js,
-        '__MARKAREA__': json.dumps(markarea, ensure_ascii=False),
-        '__M30_MARKAREA__': json.dumps(markarea30, ensure_ascii=False) if has_30 else '[]',
+        '__DATA__': '\n'.join(data_chunks) + '\nmountLevels();\n',
+        '__MOUNT_CALLS__': '\n'.join(mounts),
     }
     for k, v in mapping.items():
         tpl = tpl.replace(k, str(v))
 
+    leftover = sorted(set(re.findall(r'__[A-Z0-9_]+__', tpl)) - {'__MOUNT_CALLS__'})
     out_dir = os.path.dirname(os.path.abspath(args.out))
     os.makedirs(out_dir, exist_ok=True)
     with open(args.out, 'w', encoding='utf-8') as f:
@@ -322,7 +478,10 @@ def main():
     js_text = '\n'.join(scripts)
     ok, msg = js_check(js_text)
     print(f"[JS自检] {msg}")
-    print(f"[报告生成] {args.out}  ({len(tpl.encode('utf-8'))} bytes, 30分钟副图: {'是' if has_30 else '否'})")
+    print(f"[报告生成] {args.out}  ({len(tpl.encode('utf-8'))} bytes, 级别: "
+          f"{', '.join(k for k, _, _ in levels)})")
+    if leftover:
+        print(f"[警告] 未替换占位符: {leftover}")
     if ok is False:
         raise SystemExit(2)
 

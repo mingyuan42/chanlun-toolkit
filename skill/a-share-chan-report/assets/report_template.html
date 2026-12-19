@@ -69,7 +69,6 @@ body{
 .sec-no{font-family:Georgia,"Times New Roman",serif;font-size:27px;font-weight:700;color:var(--accent);line-height:1;letter-spacing:-.5px;min-width:34px}
 .sec-head h2{font-size:18.5px;font-weight:700;color:var(--navy);letter-spacing:.3px;line-height:1.35}
 .sec-head .en{display:block;font-size:10px;letter-spacing:1.6px;color:var(--faint);font-weight:600;margin-top:2px}
-.sec-desc{font-size:12px;color:var(--muted);margin:-8px 0 12px}
 .subhead{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:var(--navy);margin:0 0 8px}
 .subhead::before{content:"";width:3px;height:14px;background:var(--accent);border-radius:1px;display:inline-block}
 .sub-block{margin-top:20px}
@@ -82,7 +81,8 @@ tbody td{padding:9px 10px;border-bottom:1px solid #edf1f6;vertical-align:top;col
 tbody tr:last-child td{border-bottom:1px solid var(--line-2)}
 tbody tr:hover td{background:#fafcff}
 th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.levels th:first-child,.levels td:first-child{width:92px}
+.levels th:first-child,.levels td:first-child{width:96px}
+.matrix th:first-child,.matrix td:first-child{min-width:78px;white-space:nowrap}
 td.num{font-weight:600;color:var(--navy)}
 
 /* ============ 标记与标签 ============ */
@@ -92,34 +92,33 @@ td.num{font-weight:600;color:var(--navy)}
 .b-wait{background:#f1f5f9;color:#64748b;border-color:#dbe2ea}
 .b-ok{background:#e9f1fb;color:#154c8a;border-color:#c5daf2}
 .b-invalid{background:#f4f4f5;color:#71717a;border-color:#d9d9de}
-.b-triggered{background:#e9f1fb;color:#154c8a;border-color:#c5daf2}
+
+/* ============ 多级别联立 ============ */
+.view-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 6px}
+.view-card{border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:4px;padding:14px 16px 13px;background:#fbfcfe}
+.view-card.v-mid{border-top-color:#b8923a}
+.view-card.v-long{border-top-color:#0f766e}
+.view-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.view-role{font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--muted)}
+.view-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--navy);color:#fff;letter-spacing:.3px;white-space:nowrap}
+.view-text{font-size:12.4px;line-height:1.82;color:var(--ink-2);text-align:left}
+.lvl-intro{font-size:12.8px;line-height:1.82;color:var(--ink-2);margin-bottom:10px;text-align:left}
+.resonance{margin-top:14px;padding:13px 16px;background:var(--accent-soft);border:1px solid #d8e5f5;border-left:3px solid var(--accent);border-radius:0 4px 4px 0;font-size:12.5px;line-height:1.85;color:#1e3a5f;text-align:left}
 
 /* ============ 图表 ============ */
 .chart-shell{border:1px solid #e9eef4;border-radius:4px;background:#fff;padding:6px 4px 2px;margin-top:8px}
-.chart{width:100%;height:440px}
-.chart-macd{width:100%;height:200px;border-top:1px dashed var(--line);margin-top:2px}
+.chart{width:100%;height:430px}
+.chart-macd{width:100%;height:190px;border-top:1px dashed var(--line);margin-top:2px}
 .chart-cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;align-items:center;font-size:11px;color:var(--muted);padding:8px 8px 4px}
 .legend-inline{display:flex;flex-wrap:wrap;gap:5px 15px;font-size:11px;color:var(--muted);margin:4px 0 6px}
 .legend-inline span{display:inline-flex;align-items:center;white-space:nowrap}
 .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 .note{font-size:11.5px;color:var(--muted);line-height:1.75;margin-top:10px;padding:9px 12px;background:#f8fafc;border-left:3px solid var(--line-2);border-radius:0 3px 3px 0;text-align:left}
 
-/* ============ 结构拆解 ============ */
-.structure{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:6px;align-items:stretch;margin-top:6px}
-.step{background:#f8fafc;border:1px solid var(--line);border-radius:4px;padding:13px 13px 12px;position:relative}
-.step .n{font-family:Georgia,serif;font-size:11px;color:var(--accent);font-weight:700;letter-spacing:1.1px}
-.step .t{font-size:13.5px;font-weight:700;margin:3px 0 4px;color:var(--navy)}
-.step .d{font-size:11.5px;color:var(--muted);line-height:1.65}
-.arrow{align-self:center;color:var(--faint);font-size:13px}
-
 /* ============ 双栏 ============ */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .two-col>div+div{padding-left:24px;border-left:1px solid var(--line)}
 .body-text{font-size:12.5px;line-height:1.8;color:var(--ink-2);margin-top:9px;text-align:left}
-
-/* ============ 30 分钟 ============ */
-.m30-intro{font-size:12.8px;line-height:1.82;color:var(--ink-2);margin-bottom:10px;text-align:left}
-.resonance{margin-top:12px;padding:12px 15px;background:var(--accent-soft);border:1px solid #d8e5f5;border-left:3px solid var(--accent);border-radius:0 4px 4px 0;font-size:12.5px;line-height:1.82;color:#1e3a5f;text-align:left}
 
 /* ============ 风险与声明 ============ */
 .risk{background:var(--amber-bg);border:1px solid var(--amber-line);border-left:4px solid #c9971f;border-radius:var(--radius);padding:19px 24px 18px;margin:16px 0 14px;font-size:12.3px;line-height:1.8;color:#6b5416}
@@ -133,8 +132,7 @@ td.num{font-weight:600;color:var(--navy)}
 /* ============ 响应式 ============ */
 @media(max-width:960px){
   .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .structure{grid-template-columns:1fr 1fr}
-  .arrow{display:none}
+  .view-grid{grid-template-columns:1fr}
   .two-col{grid-template-columns:1fr}
   .two-col>div+div{padding-left:0;border-left:none;border-top:1px solid var(--line);padding-top:16px}
   .hero h1{font-size:27px}
@@ -144,9 +142,8 @@ td.num{font-weight:600;color:var(--navy)}
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .card,.summary-card{padding:18px 16px}
   .tldr-list{grid-template-columns:1fr}
-  .structure{grid-template-columns:1fr}
   .report-type{display:none}
-  .chart{height:400px}
+  .chart{height:390px}
   .masthead-inner{padding-top:11px;padding-bottom:11px}
 }
 
@@ -157,8 +154,8 @@ td.num{font-weight:600;color:var(--navy)}
   .masthead{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .card,.summary-card,.kpi{box-shadow:none;break-inside:avoid}
   .card{margin-bottom:10px}
-  .chart{height:420px}
-  .chart-macd{height:180px}
+  .chart{height:410px}
+  .chart-macd{height:170px}
 }
 </style>
 </head>
@@ -171,14 +168,14 @@ td.num{font-weight:600;color:var(--navy)}
         <span class="brand-mark">缠</span>
         <div>
           <div class="brand-name">CHANLUN RESEARCH</div>
-          <div class="brand-sub">缠论结构研究 · 量化技术分析</div>
+          <div class="brand-sub">缠论结构研究 · 多级别联立分析</div>
         </div>
       </div>
-      <div class="report-type"><b>证券研究报告</b> &nbsp;|&nbsp; 技术结构 · 缠论分析</div>
+      <div class="report-type"><b>证券研究报告</b> &nbsp;|&nbsp; 技术结构 · 缠论多级别分析</div>
     </div>
   </div>
   <div class="wrap hero">
-    <div class="kicker">Chan Theory Structure Report · 原文口径结构研究</div>
+    <div class="kicker">Chan Theory Multi-Timeframe Structure Report · 原文口径</div>
     <h1>__H1__</h1>
     <div class="meta">__META__</div>
   </div>
@@ -195,18 +192,101 @@ td.num{font-weight:600;color:var(--navy)}
   <div class="kpi-grid">__KPI_CARDS__</div>
 
   <section class="card">
-    <div class="sec-head"><span class="sec-no">01</span><div><h2>结构快照<span class="en">STRUCTURE SNAPSHOT · ENGINE OUTPUT</span></h2></div></div>
+    <div class="sec-head"><span class="sec-no">01</span><div><h2>多级别结构快照<span class="en">STRUCTURE SNAPSHOT · ENGINE OUTPUT</span></h2></div></div>
     <div class="table-scroll">
       <table>
         <thead><tr><th>周期</th><th class="num">K 线（原始 / 合并）</th><th class="num">分型</th><th class="num">笔</th><th class="num">中枢</th><th>线段（第 65/67/78 课）</th><th>走势类型（第 17/18/20 课）</th><th>买卖点状态</th></tr></thead>
         <tbody>__OVERVIEW_ROWS__</tbody>
       </table>
     </div>
-    <div class="note">上表由引擎输出自动汇总：线段 <span class="mono">basis</span> 中 fx 为第一种情况（无缺口，已确认）、fx_gap 为第二种情况（有缺口，须反向特征序列分型确认）、tail 为尾部未成段；走势类型仅 1 个中枢为盘整、≥2 个中枢依次同向且互不重叠为趋势，其余为 consolidation；买卖点 <span class="mono">status</span> 由原文定义推出的失效位机械判定。</div>
+    <div class="note">上表由引擎输出自动汇总：线段 <span class="mono">basis</span> 中 fx 为第一种情况（无缺口，已确认）、fx_gap 为第二种情况（有缺口，须反向特征序列分型确认）、tail 为尾部未成段；走势类型仅 1 个中枢为盘整、≥2 个中枢依次同向且互不重叠为趋势，其余为 consolidation；买卖点 <span class="mono">status</span> 由原文定义推出的失效位机械判定。各周期 K 线根数、区间与复权口径见各章节说明。</div>
   </section>
 
   <section class="card">
-    <div class="sec-head"><span class="sec-no">02</span><div><h2>日 K 线 · 缠论结构标注<span class="en">DAILY CHART · BI / ZHONGSHU / FRACTAL / BSP</span></h2></div></div>
+    <div class="sec-head"><span class="sec-no">02</span><div><h2>多级别联立研判<span class="en">MULTI-TIMEFRAME VIEW · SHORT / MID / LONG</span></h2></div></div>
+    <div class="view-grid">
+      <div class="view-card">
+        <div class="view-head"><span class="view-role">短线 · 5 分钟 / 30 分钟</span><span class="view-tag">__VIEW_SHORT_TAG__</span></div>
+        <div class="view-text">__VIEW_SHORT_TEXT__</div>
+      </div>
+      <div class="view-card v-mid">
+        <div class="view-head"><span class="view-role">中线 · 日线</span><span class="view-tag">__VIEW_MID_TAG__</span></div>
+        <div class="view-text">__VIEW_MID_TEXT__</div>
+      </div>
+      <div class="view-card v-long">
+        <div class="view-head"><span class="view-role">长线 · 周线</span><span class="view-tag">__VIEW_LONG_TAG__</span></div>
+        <div class="view-text">__VIEW_LONG_TEXT__</div>
+      </div>
+    </div>
+
+    <div class="sub-block">
+      <h3 class="subhead">四级别联立矩阵（大级别定方向 · 小级别找买卖点）</h3>
+      <div class="table-scroll">
+        <table class="matrix">
+          <thead><tr><th>级别</th><th>走势类型 / 位置</th><th>线段</th><th>最近有效买卖点</th><th>推演含义</th></tr></thead>
+          <tbody>__LEVEL_MATRIX_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3 class="subhead" style="margin-top:18px">四级别联立推演</h3>
+    <div class="resonance">__RESONANCE__</div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">03</span><div><h2>情景推演<span class="en">SCENARIO FRAMEWORK · CONDITIONAL PATHS</span></h2></div></div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>情景</th><th>触发条件</th><th>结构变化</th><th>目标 / 失效</th></tr></thead>
+        <tbody>__SCENARIO_ROWS__</tbody>
+      </table>
+    </div>
+    <div class="note">情景推演为条件化技术结构路径（非操作指令）：触发以收盘价有效突破 / 跌破与结构确认（分型、线段 basis 确认、买卖点失效位）为准；各情景按概率高低排列，实际走势可能介于情景之间或快速切换。</div>
+  </section>
+
+  <!--LVL_WEEK_START-->
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">__SECNO_WEEK__</span><div><h2>周线 · 长线趋势<span class="en">WEEKLY · LONG-TERM TREND</span></h2></div></div>
+    <p class="lvl-intro">__INTRO_WEEK__</p>
+    <div class="legend-inline">
+      <span><i class="dot" style="background:rgba(15,118,110,.17);border:1px solid rgba(15,118,110,.42)"></i>周线中枢区间</span>
+      <span><i class="dot" style="background:#0f766e"></i>笔（青色折线）</span>
+      <span><i class="dot" style="background:rgba(15,118,110,.65)"></i>中枢 ZG / ZD（虚线）</span>
+      <span><i class="dot" style="background:#c62828"></i>底分型 / 买点</span>
+      <span><i class="dot" style="background:#0b7a4b"></i>顶分型 / 卖点</span>
+      <span><i class="dot" style="background:#fff;border:1.5px solid #94a3b8"></i>空心 = invalidated</span>
+    </div>
+    <div class="chart-shell">
+      <div class="chart-cap"><span>周线 K 线（前复权）· 笔 / 中枢 / 分型 / 买卖点</span><span>叠加副图：MACD(12, 26, 9)</span></div>
+      <div id="klineW" class="chart"></div>
+      <div id="macdW" class="chart-macd"></div>
+    </div>
+    <div class="note">__NOTE_WEEK__</div>
+    <div class="sub-block">
+      <h3 class="subhead">周线买卖点状态（引擎 bsp）</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>信号</th><th>日期</th><th class="num">价位</th><th class="num">失效位</th><th>状态</th><th>失效时间</th><th>判定依据</th></tr></thead>
+          <tbody>__W_BSP_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="sub-block">
+      <h3 class="subhead">周线笔序列（最近 8 笔）</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>起点</th><th>终点</th><th>方向</th><th class="num">幅度</th></tr></thead>
+          <tbody>__W_BI_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <!--LVL_WEEK_END-->
+
+  <!--LVL_DAY_START-->
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">__SECNO_DAY__</span><div><h2>日线 · 中线结构<span class="en">DAILY · MEDIUM-TERM STRUCTURE</span></h2></div></div>
+    <p class="lvl-intro">__INTRO_DAY__</p>
     <div class="legend-inline">
       <span><i class="dot" style="background:rgba(26,95,180,.18);border:1px solid rgba(26,95,180,.35)"></i>日线中枢区间</span>
       <span><i class="dot" style="background:#1a5fb4"></i>笔（蓝色折线）</span>
@@ -217,86 +297,49 @@ td.num{font-weight:600;color:var(--navy)}
     </div>
     <div class="chart-shell">
       <div class="chart-cap"><span>日线 K 线（前复权）· 笔 / 中枢 / 分型 / 买卖点</span><span>叠加副图：MACD(12, 26, 9)</span></div>
-      <div id="kline" class="chart"></div>
-      <div id="macd" class="chart-macd"></div>
+      <div id="klineD" class="chart"></div>
+      <div id="macdD" class="chart-macd"></div>
     </div>
-    <div class="note">__CHART_NOTE__</div>
-  </section>
-
-  <section class="card">
-    <div class="sec-head"><span class="sec-no">03</span><div><h2>结构拆解<span class="en">STRUCTURE BREAKDOWN</span></h2></div></div>
-    <div class="structure">
-      <div class="step"><div class="n">STEP 01</div><div class="t">K 线包含处理</div><div class="d">__STEP1__</div></div>
-      <div class="arrow">▶</div>
-      <div class="step"><div class="n">STEP 02</div><div class="t">分型识别</div><div class="d">__STEP2__</div></div>
-      <div class="arrow">▶</div>
-      <div class="step"><div class="n">STEP 03</div><div class="t">严格笔</div><div class="d">__STEP3__</div></div>
-      <div class="arrow">▶</div>
-      <div class="step"><div class="n">STEP 04</div><div class="t">中枢与走势</div><div class="d">__STEP4__</div></div>
-    </div>
-
+    <div class="note">__NOTE_DAY__</div>
     <div class="sub-block">
-      <h3 class="subhead">笔序列（最近 8 笔）</h3>
+      <h3 class="subhead">日线买卖点状态（引擎 bsp）</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>信号</th><th>日期</th><th class="num">价位</th><th class="num">失效位</th><th>状态</th><th>失效时间</th><th>判定依据</th></tr></thead>
+          <tbody>__D_BSP_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="sub-block">
+      <h3 class="subhead">日线笔序列（最近 8 笔）</h3>
       <div class="table-scroll">
         <table>
           <thead><tr><th>起点</th><th>终点</th><th>方向</th><th class="num">幅度</th></tr></thead>
-          <tbody>__BI_ROWS__</tbody>
+          <tbody>__D_BI_ROWS__</tbody>
         </table>
       </div>
-      <div class="note">__BI_NOTE__</div>
     </div>
   </section>
+  <!--LVL_DAY_END-->
 
+  <!--LVL_M30_START-->
   <section class="card">
-    <div class="sec-head"><span class="sec-no">04</span><div><h2>背驰与买卖点研判<span class="en">DIVERGENCE &amp; TRADING POINTS</span></h2></div></div>
-    <div class="two-col">
-      <div>
-        <h3 class="subhead">__DIV_TITLE__</h3>
-        <div class="table-scroll"><table>__DIV_TABLE__</table></div>
-        <p class="body-text">__DIV_TEXT__</p>
-      </div>
-      <div>
-        <h3 class="subhead">买卖点状态</h3>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>类型</th><th>状态</th><th>说明</th></tr></thead>
-            <tbody>__BP_ROWS__</tbody>
-          </table>
-        </div>
-        <p class="body-text">__BP_TEXT__</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="sec-head"><span class="sec-no">05</span><div><h2>关键价位与条件化框架<span class="en">KEY LEVELS &amp; SCENARIO FRAMEWORK</span></h2></div></div>
-    <div class="table-scroll">
-      <table class="levels">
-        <thead><tr><th class="num">价位</th><th>性质</th><th>缠论含义</th></tr></thead>
-        <tbody>__LEVEL_ROWS__</tbody>
-      </table>
-    </div>
-    <div class="note">__LEVEL_NOTE__</div>
-  </section>
-
-  <!--M30_START-->
-  <section class="card">
-    <div class="sec-head"><span class="sec-no">06</span><div><h2>30 分钟级别 · 次级别结构<span class="en">30-MIN SUBLEVEL · STRUCTURE &amp; RESONANCE</span></h2></div></div>
-    <p class="m30-intro">__M30_SUMMARY__</p>
+    <div class="sec-head"><span class="sec-no">__SECNO_M30__</span><div><h2>30 分钟 · 短线结构<span class="en">30-MIN · SHORT-TERM STRUCTURE</span></h2></div></div>
+    <p class="lvl-intro">__INTRO_M30__</p>
     <div class="legend-inline">
       <span><i class="dot" style="background:rgba(142,68,173,.16);border:1px solid rgba(142,68,173,.4)"></i>30 分钟中枢区间</span>
       <span><i class="dot" style="background:#8e44ad"></i>笔（紫色折线）</span>
       <span><i class="dot" style="background:rgba(142,68,173,.65)"></i>中枢 ZG / ZD（虚线）</span>
       <span><i class="dot" style="background:#c62828"></i>底分型 / 买点</span>
       <span><i class="dot" style="background:#0b7a4b"></i>顶分型 / 卖点</span>
+      <span><i class="dot" style="background:#fff;border:1.5px solid #94a3b8"></i>空心 = invalidated</span>
     </div>
     <div class="chart-shell">
       <div class="chart-cap"><span>30 分钟 K 线（不复权）· 笔 / 中枢 / 分型 / 买卖点</span><span>叠加副图：MACD(12, 26, 9)</span></div>
       <div id="kline30" class="chart"></div>
       <div id="macd30" class="chart-macd"></div>
     </div>
-    <div class="note">__M30_DIVERGENCE__</div>
-
+    <div class="note">__NOTE_M30__</div>
     <div class="sub-block">
       <h3 class="subhead">30 分钟买卖点状态（引擎 bsp）</h3>
       <div class="table-scroll">
@@ -306,7 +349,6 @@ td.num{font-weight:600;color:var(--navy)}
         </table>
       </div>
     </div>
-
     <div class="sub-block">
       <h3 class="subhead">30 分钟笔序列（最近 8 笔）</h3>
       <div class="table-scroll">
@@ -316,9 +358,79 @@ td.num{font-weight:600;color:var(--navy)}
         </table>
       </div>
     </div>
-    <div class="resonance">__M30_RESONANCE__</div>
   </section>
-  <!--M30_END-->
+  <!--LVL_M30_END-->
+
+  <!--LVL_M5_START-->
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">__SECNO_M5__</span><div><h2>5 分钟 · 超短线结构<span class="en">5-MIN · INTRADAY STRUCTURE</span></h2></div></div>
+    <p class="lvl-intro">__INTRO_M5__</p>
+    <div class="legend-inline">
+      <span><i class="dot" style="background:rgba(180,83,9,.16);border:1px solid rgba(180,83,9,.4)"></i>5 分钟中枢区间</span>
+      <span><i class="dot" style="background:#b45309"></i>笔（琥珀色折线）</span>
+      <span><i class="dot" style="background:rgba(180,83,9,.65)"></i>中枢 ZG / ZD（虚线）</span>
+      <span><i class="dot" style="background:#c62828"></i>底分型 / 买点</span>
+      <span><i class="dot" style="background:#0b7a4b"></i>顶分型 / 卖点</span>
+      <span><i class="dot" style="background:#fff;border:1.5px solid #94a3b8"></i>空心 = invalidated</span>
+    </div>
+    <div class="chart-shell">
+      <div class="chart-cap"><span>5 分钟 K 线（不复权）· 笔 / 中枢 / 分型 / 买卖点</span><span>叠加副图：MACD(12, 26, 9)</span></div>
+      <div id="kline5" class="chart"></div>
+      <div id="macd5" class="chart-macd"></div>
+    </div>
+    <div class="note">__NOTE_M5__</div>
+    <div class="sub-block">
+      <h3 class="subhead">5 分钟买卖点状态（引擎 bsp）</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>信号</th><th>日期 / 时间</th><th class="num">价位</th><th class="num">失效位</th><th>状态</th><th>失效时间</th><th>判定依据</th></tr></thead>
+          <tbody>__M5_BSP_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="sub-block">
+      <h3 class="subhead">5 分钟笔序列（最近 8 笔）</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>起点</th><th>终点</th><th>方向</th><th class="num">幅度</th></tr></thead>
+          <tbody>__M5_BI_ROWS__</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <!--LVL_M5_END-->
+
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">__SECNO_DIV__</span><div><h2>多级别背驰与买卖点研判<span class="en">MULTI-TIMEFRAME DIVERGENCE &amp; TRADING POINTS</span></h2></div></div>
+    <div class="two-col">
+      <div>
+        <h3 class="subhead">__DIV_TITLE__</h3>
+        <div class="table-scroll"><table>__DIV_TABLE__</table></div>
+        <p class="body-text">__DIV_TEXT__</p>
+      </div>
+      <div>
+        <h3 class="subhead">四级别关键买卖点状态</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>级别 · 类型</th><th>状态</th><th>说明</th></tr></thead>
+            <tbody>__BP_ROWS__</tbody>
+          </table>
+        </div>
+        <p class="body-text">__BP_TEXT__</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-head"><span class="sec-no">__SECNO_LEVEL__</span><div><h2>关键价位与条件化框架<span class="en">KEY LEVELS &amp; SCENARIO FRAMEWORK</span></h2></div></div>
+    <div class="table-scroll">
+      <table class="levels">
+        <thead><tr><th class="num">价位</th><th>性质</th><th>缠论含义（级别 · 结构）</th></tr></thead>
+        <tbody>__LEVEL_ROWS__</tbody>
+      </table>
+    </div>
+    <div class="note">__LEVEL_NOTE__</div>
+  </section>
 
   <div class="risk">
     <h3>风险提示</h3>
@@ -333,7 +445,6 @@ td.num{font-weight:600;color:var(--navy)}
 </main>
 
 <script>
-__DATA__
 const FONT='-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 const upColor='#c62828',downColor='#0b7a4b',mutedColor='#64748b',axisLine='#d5dde8',gridLine='#eef2f7';
 const tooltipBase={
@@ -347,7 +458,7 @@ function klineOption(cfg){
     animationDuration:450,
     textStyle:{fontFamily:FONT},
     tooltip:tooltipBase,
-    grid:[{left:58,right:34,top:24,height:242},{left:58,right:34,top:302,height:70}],
+    grid:[{left:58,right:34,top:24,height:236},{left:58,right:34,top:296,height:68}],
     xAxis:[
       {type:'category',data:cfg.dates,gridIndex:0,boundaryGap:true,axisLine:{lineStyle:{color:axisLine}},axisTick:{show:false},axisLabel:{show:false},axisPointer:{label:{show:false}}},
       {type:'category',data:cfg.dates,gridIndex:1,boundaryGap:true,axisLine:{lineStyle:{color:axisLine}},axisTick:{show:false},axisLabel:{color:mutedColor,fontSize:10,interval:cfg.interval,hideOverlap:true,margin:8},axisPointer:{label:{show:false}}}
@@ -358,7 +469,7 @@ function klineOption(cfg){
     ],
     dataZoom:[
       {type:'inside',xAxisIndex:[0,1],start:0,end:100},
-      {type:'slider',xAxisIndex:[0,1],height:14,bottom:4,borderColor:'transparent',backgroundColor:'#f1f5f9',fillerColor:'rgba(26,95,180,.16)',dataBackground:{lineStyle:{color:'#cbd5e1'},areaStyle:{color:'#e2e8f0'}},handleStyle:{color:'#1a5fb4',borderColor:'#1a5fb4'},moveHandleStyle:{color:'#94a3b8'},textStyle:{color:mutedColor,fontSize:9},showDetail:false}
+      {type:'slider',xAxisIndex:[0,1],height:13,bottom:3,borderColor:'transparent',backgroundColor:'#f1f5f9',fillerColor:'rgba(26,95,180,.16)',dataBackground:{lineStyle:{color:'#cbd5e1'},areaStyle:{color:'#e2e8f0'}},handleStyle:{color:'#1a5fb4',borderColor:'#1a5fb4'},moveHandleStyle:{color:'#94a3b8'},textStyle:{color:mutedColor,fontSize:9},showDetail:false}
     ],
     series:[
       {name:'K线',type:'candlestick',data:cfg.ohlc,xAxisIndex:0,yAxisIndex:0,
@@ -366,7 +477,7 @@ function klineOption(cfg){
         markArea:{silent:true,itemStyle:{color:cfg.areaColor,borderColor:cfg.areaBorder,borderWidth:1},data:cfg.markArea},
         markLine:{silent:true,symbol:'none',lineStyle:{color:cfg.lineColor,type:'dashed',width:1},data:cfg.markLines}
       },
-      {name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:cfg.vols,barWidth:'58%',
+      {name:'成交量(万股)',type:'bar',xAxisIndex:1,yAxisIndex:1,data:cfg.vols,barWidth:'58%',
         itemStyle:{color:function(p){var k=cfg.ohlc[p.dataIndex];return k[1]>=k[0]?upColor:downColor;},opacity:.72}},
       {name:'笔',type:'line',xAxisIndex:0,yAxisIndex:0,data:cfg.biline,symbol:'circle',symbolSize:5,
         lineStyle:{color:cfg.color,width:1.8},itemStyle:{color:cfg.color},z:5},
@@ -382,7 +493,7 @@ function macdOption(cfg){
     textStyle:{fontFamily:FONT},
     tooltip:tooltipBase,
     legend:{data:['MACD柱','DIF','DEA'],top:4,right:6,itemWidth:12,itemHeight:6,textStyle:{fontSize:10.5,color:mutedColor}},
-    grid:{left:58,right:34,top:30,bottom:24},
+    grid:{left:58,right:34,top:30,bottom:22},
     xAxis:{type:'category',data:cfg.dates,axisLine:{lineStyle:{color:axisLine}},axisTick:{show:false},axisLabel:{color:mutedColor,fontSize:10,interval:cfg.interval,hideOverlap:true},axisPointer:{label:{show:false}}},
     yAxis:{scale:true,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:mutedColor,fontSize:10},splitLine:{lineStyle:{color:gridLine}}},
     series:[
@@ -392,40 +503,22 @@ function macdOption(cfg){
     ]
   };
 }
-
-const klineChart=echarts.init(document.getElementById('kline'));
-klineChart.setOption(klineOption({
-  dates:DATES,ohlc:OHLC,vols:VOLS,biline:BILINE,bipoints:BIPOINTS,bspoints:BSPOINTS,
-  markArea:MARKAREA,markLines:MARKLINES,interval:8,
-  color:'#1a5fb4',areaColor:'rgba(26,95,180,0.09)',areaBorder:'rgba(26,95,180,0.32)',lineColor:'rgba(26,95,180,0.62)'
-}));
-const macdChart=echarts.init(document.getElementById('macd'));
-macdChart.setOption(macdOption({dates:DATES,dif:DIF,dea:DEA,hist:HIST,interval:8}));
-klineChart.group='chanlun-daily';
-macdChart.group='chanlun-daily';
-echarts.connect('chanlun-daily');
-
-var extraCharts=[];
-try{
-  if(typeof M30_DATES!=='undefined' && M30_DATES.length>0){
-    var k30=echarts.init(document.getElementById('kline30'));
-    k30.setOption(klineOption({
-      dates:M30_DATES,ohlc:M30_OHLC,vols:M30_VOLS,biline:M30_BILINE,bipoints:M30_BIPOINTS,bspoints:M30_BSPOINTS,
-      markArea:M30_MARKAREA,markLines:M30_MARKLINES,interval:30,
-      color:'#8e44ad',areaColor:'rgba(142,68,173,0.08)',areaBorder:'rgba(142,68,173,0.34)',lineColor:'rgba(142,68,173,0.62)'
-    }));
-    var m30=echarts.init(document.getElementById('macd30'));
-    m30.setOption(macdOption({dates:M30_DATES,dif:M30_DIF,dea:M30_DEA,hist:M30_HIST,interval:30}));
-    k30.group='chanlun-m30';
-    m30.group='chanlun-m30';
-    echarts.connect('chanlun-m30');
-    extraCharts.push(k30,m30);
-  }
-}catch(e){console.warn('30min chart skipped:',e.message);}
-window.addEventListener('resize',function(){
-  klineChart.resize();macdChart.resize();
-  extraCharts.forEach(function(c){c.resize();});
-});
+var chartRegistry=[];
+function mountLevel(ids,cfg,interval,group){
+  var kEl=document.getElementById(ids[0]),mEl=document.getElementById(ids[1]);
+  if(!kEl||!mEl||typeof cfg.dates==='undefined'||!cfg.dates.length){return;}
+  var k=echarts.init(kEl);
+  k.setOption(klineOption({dates:cfg.dates,ohlc:cfg.ohlc,vols:cfg.vols,biline:cfg.biline,bipoints:cfg.bipoints,bspoints:cfg.bspoints,markArea:cfg.markArea,markLines:cfg.markLines,interval:interval,color:cfg.color,areaColor:cfg.areaColor,areaBorder:cfg.areaBorder,lineColor:cfg.lineColor}));
+  var m=echarts.init(mEl);
+  m.setOption(macdOption({dates:cfg.dates,dif:cfg.dif,dea:cfg.dea,hist:cfg.hist,interval:interval}));
+  k.group=group; m.group=group; echarts.connect(group);
+  chartRegistry.push(k,m);
+}
+function mountLevels(){
+__MOUNT_CALLS__
+}
+window.addEventListener('resize',function(){chartRegistry.forEach(function(c){c.resize();});});
+__DATA__
 </script>
 </body>
 </html>

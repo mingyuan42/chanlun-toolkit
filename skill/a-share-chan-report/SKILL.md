@@ -36,18 +36,23 @@ agent_created: true
 
 用 `tdx_lookup_stock(query=名称)` 确认代码与 setcode；必要时用 `westock-mcp data_search` 交叉确认。不要凭记忆写代码。同时用 `westock-mcp data_profile` 取公司概况（名称、上市日期、发行价、主营业务）——用于报告头部 META 和风险提示。
 
-### Step 3 — 拉取 K 线数据（统一数据源 `market_data.py`）
+### Step 3 — 拉取 K 线数据（统一数据源 `market_data.py`，四级别）
 
-用本技能自带的数据层取数（**默认走这里**，不要手工拼接口）：
+用本技能自带的数据层取数（**默认走这里**，不要手工拼接口）。**默认按 5 分钟、30 分钟、日线、周线四个级别取数**（短线 / 中线 / 长线联立；用户只要求单一级别时只取对应周期即可）：
 
 ```bash
-# 日线：默认前复权 qfq；--limit 300 取最近 300 根（不传则取全部可得历史）
+# 1) 周线（长线）：前复权 qfq，200 根（约 4 年；由日线按周五聚合）
+python3 <skill>/scripts/market_data.py <代码> --period week --limit 200 \
+  --out <标的>_weekly.csv --meta <标的>_weekly.meta.json
+# 2) 日线（中线）：前复权 qfq，300 根
 python3 <skill>/scripts/market_data.py <代码> --period day --limit 300 \
   --out <标的>_daily.csv --meta <标的>_daily.meta.json
-
-# 次级别（可选）：30 分钟（分钟线不复权；腾讯最多最近 320 根，更早自动/可指定 --source ths）
+# 3) 30 分钟（短线）：不复权，320 根（腾讯分钟接口单次上限 320）
 python3 <skill>/scripts/market_data.py <代码> --period m30 --limit 320 \
   --out <标的>_30min.csv --meta <标的>_30min.meta.json
+# 4) 5 分钟（超短线）：不复权，320 根
+python3 <skill>/scripts/market_data.py <代码> --period m5 --limit 320 \
+  --out <标的>_5min.csv --meta <标的>_5min.meta.json
 
 # 实时行情 / 指定数据源 / 指定区间
 python3 <skill>/scripts/market_data.py <代码> --quote
@@ -61,10 +66,13 @@ python3 <skill>/scripts/market_data.py <代码> --period day --source ths --star
 - 若数据层在本机全部失败，可用 `tdx_kline`（日线 `period="4"`、`tqFlag="1"`、`wantNum=300`、`setcode` 沪 1/深 0/北 2；30 分钟 `period="2"`、15 分钟 `"1"`、60 分钟 `"3"`）兜底，把 `Rows` 转成同名列的 CSV（按时间升序）。
 - 另可用 `westock-mcp` 的 `data_quote` 等做价格交叉核对；报告中的来源标注以实际使用的数据层 `source` 为准。
 
-### Step 4 — 运行缠论引擎
+### Step 4 — 运行缠论引擎（对四个级别分别运行）
 
 ```bash
-python3 <skill>/scripts/chan_engine.py <csv> --label "<名称>(<代码>)" --json <analysis.json>
+python3 <skill>/scripts/chan_engine.py <weekly.csv> --label "<名称>(<代码>) 周线"    --json <weekly_analysis.json>
+python3 <skill>/scripts/chan_engine.py <daily.csv>  --label "<名称>(<代码>) 日线"    --json <daily_analysis.json>
+python3 <skill>/scripts/chan_engine.py <30min.csv>  --label "<名称>(<代码>) 30分钟"  --json <30min_analysis.json>
+python3 <skill>/scripts/chan_engine.py <5min.csv>   --label "<名称>(<代码>) 5分钟"   --json <5min_analysis.json>
 ```
 
 引擎（v4.0.1 = Rust 核心（v4.0.0 原文口径；v4.0.1 修正线段划分），**所有规则以《教你炒股票》108 课原文为依据或由原文定义推出**，逐条溯源见仓库 `docs/chan_original_basis.md`）输出：合并 K 线数、分型数、**严格笔**序列（第 62/65/77 课：端点原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（第 17/18/20 课：三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（第 24 课：同向 MACD 柱面积/柱峰/幅度/跨度）、**背驰**（第 24/37/43 课：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（第 17/18/20/21 课：一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢，每中枢仅一次），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
@@ -88,41 +96,44 @@ python3 <finance-skill>/scripts/run_signal.py --engine basic --input <csv> --cod
 ```
 `chan` 引擎因 czsc 版本问题不可用，跳过即可（本技能引擎已覆盖其功能）。
 
-### Step 6 — 填写研判 JSON 并生成报告
+### Step 6 — 填写研判 JSON 并生成四级别报告
 
-依据 Step 4/5 的结构结果，按 `references/narrative_schema.md` 填写 `narrative.json`（结论、KPI、关键价位、买卖点状态、风险提示等文字）。这是唯一需要 agent 判断的环节，务必让每个结论都能对应到结构数据。
-
-**多周期（可选）**：若用户要求增加某 5 分钟/30 分钟/60 分钟等次级别，用同一条命令换 `--period`（`m5/m15/m30/m60`，分钟线为不复权）并跑引擎，例如 30 分钟：`market_data.py <代码> --period m30 --limit 320 --out <标的>_30min.csv`。跑完引擎得到第二组 `<analysis30.json>`，生成时传入：
+依据 Step 4/5 的四级别结构结果，按 `references/narrative_schema.md` 填写 `narrative.json`（核心观点、KPI、短线 / 中线 / 长线三卡、四级别联立矩阵的「推演含义」列、联立推演、情景推演、各周期导读与数据说明、多级别背驰对照表、买卖点状态、关键价位、风险提示）。这是唯一需要 agent 判断的环节，务必让每个结论都能对应到结构数据与字段。
 
 ```bash
 python3 <skill>/scripts/build_report.py \
-  --csv <csv> --analysis <analysis.json> \
-  --csv30 <csv30.csv> --analysis30 <analysis30.json> \
+  --level week:周线:<weekly.csv>:<weekly_analysis.json> \
+  --level day:日线:<daily.csv>:<daily_analysis.json> \
+  --level m30:30分钟:<30min.csv>:<30min_analysis.json> \
+  --level m5:5分钟:<5min.csv>:<5min_analysis.json> \
   --narrative <narrative.json> \
   --template <skill>/assets/report_template.html --out <输出.html>
 ```
-narrative 中补充 `m30_summary`/`m30_divergence`/`m30_resonance` 三个字段（见 schema）。不传 30 分钟参数时，报告自动不含该区块。
+- `--level KEY:NAME:CSV:JSON` 可重复，KEY ∈ `week|day|m30|m5`；按 周线 → 日线 → 30 分钟 → 5 分钟 固定顺序排版，章节编号自动顺延；只传部分级别时其余章节自动移除。
+- 旧的两级别调用（`--csv/--analysis` + `--csv30/--analysis30`）仍兼容，等价于只有 `day`、`m30` 两个级别。
+- 数据口径：分钟线为不复权、周/日线为前复权；除息日等跨级别价格缺口在 `meta`、各级 `note_*` 与 `risk_items` 中说明。
 
 **专业研报版式与自动图表标注（模板与 build_report.py 自动完成，无需手工干预）**：
-- 版式：深蓝报头（研究品牌 / 报告类型 / 标题 / 元信息）→ 核心观点摘要卡 → KPI 指标带 → 编号章节（01 结构快照 / 02 日 K 线图表 / 03 结构拆解 / 04 背驰与买卖点研判 / 05 关键价位与条件化框架 / 06 30 分钟次级别）→ 风险提示 → 免责声明；含响应式与打印样式；
-- 结构快照表与 30 分钟买卖点状态表由 `build_report.py` 从引擎 `segs / trend / bsp` 自动生成（v4 原文口径：basis、confirmed、status、stop_price、invalidated_dt），无需在 narrative 重复；笔序列表同样自动生成；
-- 双级别缠论结构标注：中枢区间底色 + 角标「中枢N」、ZG/ZD 水平虚线、笔折线与顶底分型点（日线附价格标签，30 分钟仅标记以减噪）、**买卖点标记**（买红 / 卖绿，valid 实心带标签，invalidated 空心淡化）；
-- 默认日线用**蓝色**系、30 分钟用**紫色**系以区分级别；加级别时应在 narrative 文字里呼应这个配色（如 m30_summary 中说明紫色为 30 分钟级别）。
+- 版式：深蓝报头 → 核心观点摘要卡 → KPI 指标带 → 01 多级别结构快照（四行自动汇总）→ 02 多级别联立研判（短线 / 中线 / 长线三卡 + 四级别联立矩阵 + 联立推演）→ 03 情景推演 → 04~07 周线 / 日线 / 30 分钟 / 5 分钟（导读 + K 线图 + MACD + 引擎买卖点表 + 笔序列表）→ 多级别背驰与买卖点研判 → 关键价位与条件化框架 → 风险提示 → 免责声明；
+- 结构快照表、矩阵的结构列、各级别买卖点状态表与笔序列表均由 `build_report.py` 从引擎输出自动生成（v4.01 原文口径：basis、confirmed、status、stop_price、invalidated_dt）；矩阵「推演含义」列取 narrative 的 `cell_week / cell_day / cell_m30 / cell_m5`；
+- 四级别配色：周线 青色 `#0f766e`、日线 蓝色 `#1a5fb4`、30 分钟 紫色 `#8e44ad`、5 分钟 琥珀 `#b45309`（红涨绿跌不变）；每章图例已标注，narrative 文字可呼应；
+- 图表标注：中枢区间底色 + 「中枢N」角标（数值见表格与叙事）、ZG/ZD 水平虚线、笔折线、顶底分型点、**买卖点标记**（买红 / 卖绿，valid 实心带标签，invalidated 空心淡化）；
+- 研判写法：大级别定方向、小级别找买卖点——短线 = 5 分钟 + 30 分钟，中线 = 日线，长线 = 周线；`resonance` 写四级别联立结论，`scenario_rows` 写强势 / 基准 / 弱势 / 长线转势等条件化路径（均为技术结构推演，非操作指令）。
 
-脚本会自动执行 JS 语法自检（node --check）；若报语法错误，按提示修正 narrative 中的字符串（尤其是跨行/引号）后重跑。
+脚本会自动执行 JS 语法自检（node --check）并提示未替换占位符；若报语法错误，按提示修正 narrative 中的字符串（尤其是跨行/引号）后重跑。
 
-（分钟线取数统一由 `market_data.py --period m30|m15|m5|m60` 完成；不再使用东方财富公开接口兜底。）
+（分钟线取数统一由 `market_data.py --period m5|m15|m30|m60` 完成；不再使用东方财富公开接口兜底。）
 
 ### Step 7 — 渲染验证
 
 ```bash
 python3 <skill>/scripts/verify_render.py <输出.html> --screenshot <check.png>
 ```
-脚本起本地 HTTP 服务（playwright 阻止 file://），用 playwright 打开，检查 canvas 数量（应 ≥2）、控制台错误并截图。canvas 不足说明图表未渲染，需回到 Step 6 排查。
+脚本起本地 HTTP 服务（playwright 阻止 file://），用 playwright 打开，检查 canvas 数量（四级别报告应为 8 = 4 级别 × K 线 + MACD；单/双级别 ≥2）、控制台错误并截图。canvas 不足说明图表未渲染，需回到 Step 6 排查。
 
 ### Step 8 — 交付
 
-用 `present_files` 打开 HTML 报告。回复中给出核心结论（判断、结构、背驰、关键价位、风险），并在末尾保留模板中的免责声明口径。工作区保留 `<标的>_daily.csv`、`<标的>_daily.meta.json` 与分析脚本以便复跑（数据来源标注取自 meta 的 `source`）。
+用 `present_files` 打开 HTML 报告。回复中给出核心结论（判断、结构、背驰、关键价位、风险），并在末尾保留模板中的免责声明口径。工作区保留四级别 CSV / meta（`_weekly/_daily/_30min/_5min`）与各 analysis JSON 以便复跑（数据来源标注取自 meta 的 `source`）。
 
 ## 关键判读规则
 
@@ -136,10 +147,10 @@ a-share-chan-report/
 ├── scripts/
 │   ├── market_data.py            # 统一行情采集：A股/港股/美股/全球指数（腾讯/同花顺/Yahoo/新浪多源降级，输出 CSV+元数据）
 │   ├── chan_engine.py            # 缠论引擎 v4 的 Python 接口封装（Rust chanlun-core / chanlun_rs；严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
-│   ├── build_report.py           # 套模板生成 HTML + JS 自检
+│   ├── build_report.py           # 多级别（week/day/m30/m5）套模板生成 HTML + JS 自检
 │   └── verify_render.py          # 起服务 + playwright 渲染验证
 ├── assets/
-│   └── report_template.html      # ECharts 研报模板（占位符）
+│   └── report_template.html      # 四级别 ECharts 研报模板（占位符）
 └── references/
     ├── data_sources.md           # 统一数据源：接口来源、市场路由/降级链、复权与成交量口径
     ├── narrative_schema.md       # narrative.json 字段说明

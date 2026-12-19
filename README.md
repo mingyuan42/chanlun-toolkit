@@ -292,7 +292,7 @@ pip install ./crates/chanlun-py         # 安装引擎扩展 chanlun_rs（或安
 |---|---|---|
 | `chanlun_rs`（本仓库 PyO3 扩展） | 缠论结构计算 | `chan_engine.py` 直接报错并给出安装命令 |
 | `requests` | `market_data.py` 统一取数（A 股 / 港股 / 美股 / 全球指数） | 可用自备 CSV 直接跑引擎 |
-| `tdx-connector`（通达信 MCP） | 备用数据源 / 与统一数据层核对 | 可自备 CSV 直接跑引擎 |
+| `tdx-connector`（通达信 MCP） | 备用数据源 / 统一数据层全部失败时兜底 | 可自备 CSV 直接跑引擎 |
 | `westock-mcp` / `workbuddy-finance-skill` | 标的核对、交叉验证引擎 | 跳过交叉验证 |
 | pandas | `build_report.py` 生成报告 | 无法出报告 |
 | node | 报告 JS 语法自检 | 跳过 |
@@ -300,24 +300,31 @@ pip install ./crates/chanlun-py         # 安装引擎扩展 chanlun_rs（或安
 
 ### 使用
 
-在 WorkBuddy / Claude Code 中直接说：「用缠论分析下 XX 股票走势」「给 XX 加上 30 分钟级别」即可触发；也可手工走脚本链路：
+在 WorkBuddy / Claude Code 中直接说：「用缠论分析下 XX 股票走势」「按 5 分钟 / 30 分钟 / 日线 / 周线四个级别出研报，给出短线中线长线推演」即可触发；也可手工走脚本链路：
 
 ```bash
 S=skill/a-share-chan-report
-# ① 统一数据层取数：输出引擎可直接消费的 CSV + 元数据 JSON（自动选源与降级）
-python3 $S/scripts/market_data.py 688825 --period day  --limit 300 --out data/daily.csv --meta data/daily.meta.json
-python3 $S/scripts/market_data.py 688825 --period m30  --limit 320 --out data/m30.csv   --meta data/m30.meta.json
+# ① 统一数据层取数（四级别：周线 / 日线 / 30 分钟 / 5 分钟）：输出引擎可直接消费的 CSV + 元数据 JSON（自动选源与降级）
+python3 $S/scripts/market_data.py 688825 --period week --limit 200 --out data/weekly.csv --meta data/weekly.meta.json
+python3 $S/scripts/market_data.py 688825 --period day  --limit 300 --out data/daily.csv  --meta data/daily.meta.json
+python3 $S/scripts/market_data.py 688825 --period m30  --limit 320 --out data/m30.csv    --meta data/m30.meta.json
+python3 $S/scripts/market_data.py 688825 --period m5   --limit 320 --out data/m5.csv     --meta data/m5.meta.json
 python3 $S/scripts/market_data.py 00700.HK --quote      # 港股/美股/全球指数同一入口：AAPL、^GSPC、^HSI
-# ② 引擎计算 → ③ 出报告
-python3 $S/scripts/chan_engine.py  data/daily.csv --label "标的(代码) 日线" --json /tmp/daily.json
-python3 $S/scripts/chan_engine.py  data/m30.csv   --label "标的(代码) 30分钟" --json /tmp/m30.json
-python3 $S/scripts/build_report.py --csv data/daily.csv --analysis /tmp/daily.json \
-        --csv30 data/m30.csv --analysis30 /tmp/m30.json \
+# ② 四级别引擎计算 → ③ 出多级别研报
+python3 $S/scripts/chan_engine.py data/weekly.csv --label "标的(代码) 周线"   --json /tmp/weekly.json
+python3 $S/scripts/chan_engine.py data/daily.csv  --label "标的(代码) 日线"   --json /tmp/daily.json
+python3 $S/scripts/chan_engine.py data/m30.csv    --label "标的(代码) 30分钟" --json /tmp/m30.json
+python3 $S/scripts/chan_engine.py data/m5.csv     --label "标的(代码) 5分钟"  --json /tmp/m5.json
+python3 $S/scripts/build_report.py \
+        --level week:周线:data/weekly.csv:/tmp/weekly.json \
+        --level day:日线:data/daily.csv:/tmp/daily.json \
+        --level m30:30分钟:data/m30.csv:/tmp/m30.json \
+        --level m5:5分钟:data/m5.csv:/tmp/m5.json \
         --narrative narrative.json --template $S/assets/report_template.html --out report.html
 python3 $S/scripts/verify_render.py report.html --screenshot check.png
 ```
 
-研报特性：ECharts K 线 + 中枢区间底色与角标 + ZG/ZD 水平虚线 + 顶底分型点 + 买卖点标记 + MACD 副图；**日线蓝色、30 分钟紫色**双级别区分；输出单个自包含 HTML。`narrative.json` 字段与写法见 `skill/a-share-chan-report/references/narrative_schema.md` 与 `chan_rules.md`；统一数据层支持的标的写法、市场/周期/复权矩阵、降级链与已知限制见 `skill/a-share-chan-report/references/data_sources.md`。
+研报特性：**四级别联立**（短线 = 5 分钟 + 30 分钟、中线 = 日线、长线 = 周线）——多级别结构快照 → 短线 / 中线 / 长线三卡 + 四级别联立矩阵 + 联立推演 → 情景推演（强势 / 基准 / 弱势 / 长线转势）→ 周线（青）/ 日线（蓝）/ 30 分钟（紫）/ 5 分钟（琥珀）四章各自「导读 + ECharts K 线（中枢区间底色与角标 + ZG/ZD 水平虚线 + 笔 + 顶底分型点 + 买卖点标记 + MACD 副图）+ 引擎买卖点状态表 + 笔序列表」→ 多级别背驰对照 → 关键价位与条件化框架 → 风险提示；输出单个自包含 HTML。只传部分 `--level` 时其余章节自动移除；旧的 `--csv/--analysis/--csv30/--analysis30` 两级别调用仍兼容。`narrative.json` 字段与写法见 `skill/a-share-chan-report/references/narrative_schema.md` 与 `chan_rules.md`；统一数据层支持的标的写法、市场/周期/复权矩阵、降级链与已知限制见 `skill/a-share-chan-report/references/data_sources.md`。
 
 ---
 
