@@ -49,7 +49,7 @@ function loadNative() {
 
 const native = loadNative();
 
-/** 引擎版本号，如 "v3.1.0" */
+/** 引擎版本号，如 "v3.2.0" */
 function version() {
   return native.version();
 }

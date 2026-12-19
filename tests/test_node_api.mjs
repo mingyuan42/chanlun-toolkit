@@ -48,7 +48,7 @@ function check(actual, golden, what) {
 }
 
 console.log(`chanlun-engine ${eng.version()} (${process.platform}-${process.arch}, node ${process.version})`);
-if (eng.version() !== 'v3.1.0') { failed++; console.error('版本号异常: ' + eng.version()); }
+if (eng.version() !== 'v3.2.0') { failed++; console.error('版本号异常: ' + eng.version()); }
 
 const cases = [
   ['examples/cxkj_daily.csv', '长鑫科技(688825) 日线', 'examples/cxkj_daily.expected.json'],
@@ -72,9 +72,17 @@ for (const [csvRel, label, goldRel] of cases) {
   const r3 = eng.analyze([...klines].reverse(), label);
   check(r3, golden, `analyze(reversed ${csvRel})`);
 
-  // 4) 唯一性约束
+  // 4) 唯一性约束 + v3.2 新字段
   const tri = r1.bsp.filter((p) => p.type === '3');
   if (tri.length > r1.zss.length) { failed++; console.error('三类买卖点数量超过中枢数'); }
+  if (!Array.isArray(r1.segs) || r1.segs.length < 1) { failed++; console.error('缺少 segs 线段输出'); }
+  if (!r1.trend || r1.trend.legs.length !== Math.max(0, r1.zss.length - 1)) { failed++; console.error('trend.legs 与中枢数不一致'); }
+  if (!r1.signal_stats || r1.signal_stats.total !== r1.bsp.length) { failed++; console.error('signal_stats.total 异常'); }
+  for (const p of r1.bsp) {
+    if (!(p.stop_price > 0) || !['valid', 'invalidated'].includes(p.status) || p.checks.score > 3) {
+      failed++; console.error('买卖点 v3.2 字段异常: ' + p.dt);
+    }
+  }
 }
 
 // 5) 非法输入应抛出带说明的错误

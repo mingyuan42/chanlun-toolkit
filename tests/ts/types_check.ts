@@ -19,6 +19,10 @@ import {
   type Params,
   type Metrics,
   type AreaAll,
+  type Segment,
+  type Trend,
+  type SignalStats,
+  type Checks,
 } from 'chanlun-engine';
 
 const v: string = version();
@@ -64,8 +68,31 @@ if (bsp) {
   const kind: '1' | '2' | '3' = bsp.type;
   const confirmed: boolean = bsp.confirmed;
   const detail: string = bsp.detail;
-  void dir; void kind; void confirmed; void detail;
+  const checks: Checks = bsp.checks;
+  const score: number = checks.score;
+  const stopPrice: number = bsp.stop_price;
+  const status: 'valid' | 'invalidated' = bsp.status;
+  const invDt: string | null = bsp.invalidated_dt;
+  const mfe: number = bsp.mfe_pct;
+  void dir; void kind; void confirmed; void detail; void score; void stopPrice; void status; void invDt; void mfe;
 }
+
+const segs: Segment[] = a.segs;
+const firstSeg: Segment | undefined = segs[0];
+if (firstSeg) {
+  const segDir: 'up' | 'down' = firstSeg.dir;
+  const segBasis: 'fx' | 'fx_gap' | 'tail' = firstSeg.basis;
+  const segBis: number = firstSeg.bis;
+  void segDir; void segBasis; void segBis;
+}
+
+const trend: Trend = a.trend;
+const trendKind: 'uptrend' | 'downtrend' | 'consolidation' = trend.kind;
+const legs: number = trend.legs.length;
+const rsi: number = a.rsi;
+const stats: SignalStats = a.signal_stats;
+const statsTotal: number = stats.total;
+void trendKind; void legs; void rsi; void statsTotal;
 
 const lastDiv: LastDiv | null = a.last_div;
 if (lastDiv) {

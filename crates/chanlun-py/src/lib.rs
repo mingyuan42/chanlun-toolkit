@@ -7,7 +7,7 @@ use chanlun_core::{analyze_csv, analyze_csv_str, analyze_klines, parse_csv, summ
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-/// 引擎版本号（语义化版本，如 "v3.1.0"）
+/// 引擎版本号（语义化版本，如 "v3.2.0"）
 #[pyfunction]
 fn version() -> &'static str {
     ENGINE_VERSION

@@ -45,7 +45,7 @@ def main():
         # 1) Skill 封装 analyze(path, label) -> dict
         r = ce.analyze(csv_path, label)
         assert_match(r, golden, what=f'chan_engine.analyze({csv_rel})')
-        assert r['engine_version'] == 'v3.1.0'
+        assert r['engine_version'] == 'v3.2.0'
 
         # 2) 原生扩展直接调用（JSON 字符串接口）
         r2 = json.loads(chanlun_rs.analyze_csv_json(csv_path, label))
@@ -59,14 +59,24 @@ def main():
 
         # 4) 摘要为纯文本且含关键行
         txt = ce.summarize(csv_path, label)
-        assert '引擎 v3.1.0' in txt and '买卖点' in txt
+        assert '引擎 v3.2.0' in txt and '买卖点' in txt and '线段' in txt and '失效位' in txt
 
         # 5) v2.1 唯一性约束
         tri = [p for p in r['bsp'] if p['type'] == '3']
         assert len(tri) <= len(r['zss']), '三类买卖点数量超过中枢数'
         keys = {f"{p['label']}@{p['price']}@{p['dt']}" for p in r['bsp']}
         assert len(keys) == len(r['bsp']), 'BSP 存在重复记录'
-        print(f'  PASS {label}: bis={len(r["bis"])} zss={len(r["zss"])} bsp={len(r["bsp"])}')
+
+        # 6) v3.2 新字段：线段 / 走势 / 失效位 / 统计
+        assert len(r['segs']) >= 1 and all(g['bis'] >= 3 and g['bis'] % 2 == 1 for g in r['segs']), '线段笔数约束不满足'
+        assert r['trend']['kind'] in ('uptrend', 'downtrend', 'consolidation')
+        assert len(r['trend']['legs']) == max(0, len(r['zss']) - 1)
+        for p in r['bsp']:
+            assert p['stop_price'] > 0 and p['status'] in ('valid', 'invalidated')
+            assert 0 <= p['checks']['score'] <= 3 and p['mfe_pct'] >= 0
+        assert r['signal_stats']['total'] == len(r['bsp'])
+        assert [h['horizon'] for h in r['signal_stats']['horizons']] == [3, 5, 10, 20]
+        print(f'  PASS {label}: bis={len(r["bis"])} segs={len(r["segs"])} zss={len(r["zss"])} bsp={len(r["bsp"])} trend={r["trend"]["kind"]}')
 
     # 6) 错误输入给出明确异常
     try:

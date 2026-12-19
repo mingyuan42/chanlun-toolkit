@@ -62,7 +62,7 @@ function readCsv(file) {
 }
 
 console.log(`chanlun-wasm ${engine_version()} (node ${process.version})`);
-check(engine_version() === 'v3.1.0', '版本号 v3.1.0', engine_version());
+check(engine_version() === 'v3.2.0', '版本号 v3.2.0', engine_version());
 
 const cases = [
   ['examples/cxkj_daily.csv', '长鑫科技(688825) 日线', 'examples/cxkj_daily.expected.json'],
@@ -90,6 +90,8 @@ for (const [csvRel, label, goldRel] of cases) {
     `${label} macd_series.hist 末 5 值 = macd.hist5`
   );
   check(ms.hist.every((v) => Number.isFinite(v) && Number.isFinite(v)), `${label} macd_series 无 NaN/Infinity`);
+  check(Array.isArray(r.rsi_series) && r.rsi_series.length === n, `${label} rsi_series 长度 = bars (${n})`);
+  check(Math.abs(r.rsi_series[n - 1] - r.rsi) <= 1e-2, `${label} rsi_series 末值 = rsi (${r.rsi_series[n - 1]} vs ${r.rsi})`);
 }
 
 // 3) 鲁棒性：乱序输入与错误输入

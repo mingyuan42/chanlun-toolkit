@@ -2,6 +2,40 @@
 
 本项目遵循语义化版本；引擎版本号同时写入 Python `analyze()` 的 `engine_version` 字段。
 
+## [v3.2.0] — 2026-12-19
+
+**结构补全：参考 chan.py / chanlun-pro / czsc 与 GitHub 缠论生态，新增线段、走势定位、RSI 与量能、买卖点确认度/失效位/状态、信号历史统计。** 全部为**新增字段**，v3.1.0 的分型/笔/中枢/背驰/买卖点列表等既有字段逐字段不变（仅 `engine_version` 变为 `v3.2.0`）。
+
+### 新增
+- **线段 `segs[]`**（`Segment`）：特征序列分型法，参考 chan.py `SegListChan/EigenFX`（`exclude_included=True` 口径）：
+  - 特征序列 = 与线段方向相反的笔，元素 `{high, low, bis[]}`；**仅当前元素包含新笔**（`e.high >= bi.high && e.low <= bi.low`）才合并，反向包含另起新元素
+  - 顶/底分型按 chan.py `update_fx` 判据；up 段找顶分型、down 段找底分型，不成立即丢首元素重放；只接受与线段同向的笔为终点（`elem_peak_bi` 前一笔）
+  - 无缺口 → `basis="fx"`, `confirmed = end_bi < n-1`；有缺口 → `basis="fx_gap"`, `confirmed=false`；尾部未成段 → `basis="tail"`（端点取方向上最极端笔）；成段 ≥3 笔（奇数），下一段从 `end_bi+1` 起、方向交替
+- **走势定位 `trend`**（`Trend` / `TrendLeg`）：相邻中枢 `legs`（后中枢 `ZD > 前 ZG` → `up`，`ZG < 前 ZD` → `down`，否则 `overlap`，非重叠记 `gap_pct`）；`kind` = 末条 leg 为 `up` → `uptrend`、为 `down` → `downtrend`、否则 `consolidation`；`last_zs_pos`（收盘 `above/inside/below/none` 最近中枢）与 `last_zs_pct`（相对中轴偏离 %）
+- **RSI 与量能**：`pub fn rsi(closes, period)`（Wilder 平滑，period 14，无涨跌=50）；`Analysis.rsi` = 末根 RSI；`bis[].metrics` 新增 `rsi`（上升笔取区间最大、下跌笔取区间最小）、`vol` / `vol_avg`（原始 K 线区间成交量合计/均值）；WASM 层追加 `rsi_series`（长度=bars，2 位小数）
+- **买卖点多指标确认 `bsp[].checks`**（`Checks{macd,rsi,vol,score}`）：相对前一同向笔 `i-2`，`macd` 一/二/三类分别按背驰/开关判定，`rsi` 买 `cur>=prev`、卖 `cur<=prev`，`vol` `cur.vol_avg <= prev.vol_avg`，`score` 为三布尔之和
+- **失效位与状态**：`Bsp.stop_price`（一/二类=信号价，三类买=中枢 ZG、三类卖=中枢 ZD）；自 `raw_index+1` 起逐根扫描，买点 `low < stop`、卖点 `high > stop` → `status="invalidated"` 并记 `invalidated_dt`；否则 `valid`。`mfe_pct`（至失效/末尾最大有利变动 %）、`bars_after`（信号后根数）
+- **信号历史统计 `signal_stats`**（`SignalStats` / `HorizonStat`）：`total/buy/sell/invalidated/valid` + 固定视界 `[3,5,10,20]` 的 `samples/wins/win_rate/avg_return/max_return/min_return`（买 `close/price-1`、卖 `price/close-1`，不计成本）
+- **摘要文本 `summary_text`**：新增 `[线段]` / `[走势] … [RSI14]` 行、线段列表段、买卖点失效位/状态/确认度/MFE 标注、「信号历史表现」段
+- 绑定与测试：`index.d.ts` 全量类型（`Segment/Trend/TrendLeg/Checks/HorizonStat/SignalStats`）；`tests/test_python_api.py`、`test_node_api.mjs`、`test_wasm.mjs`、`types_check.ts`、`crates/chanlun-core/tests/golden.rs` 增加 v3.2 不变量断言；黄金样本重生成（仅新增字段，旧字段逐字段不变）
+- 文档：README「输出 schema / 算法口径 / 样本结果 / 与开源实现的对照 / 版本演进」与各子包 README、Skill 文档同步至 v3.2.0
+
+### 参考仓库与取舍
+| 仓库 | 借鉴 | 未引入 |
+|---|---|---|
+| [Vespa314/chan.py](https://github.com/Vespa314/chan.py) | 线段 `SegListChan/EigenFX`（`exclude_included=True`、`elem_peak_bi`、`fx_gap`）、多指标背驰（RSI/量能）、`bi_fx_check` 类确认思想 | `bi_fx_check` 复合校验、区间套、多级别联立、逐步回放、交易引擎 |
+| [yijixiuxin/chanlun-pro](https://github.com/yijixiuxin/chanlun-pro) | 信号状态可追踪（失效/有效）与历史表现评估思想 | 行情网关、推送、回放/回测框架、交易执行（核心闭源） |
+| [waditu/czsc](https://github.com/waditu/czsc) | 信号函数 + 前向收益评估思路（→ `signal_stats`） | `CzscTrader` / `WeightBacktest` / 信号 DSL 体系 |
+| 其他生态（`chanlun-engine-skill` 等） | 信号自带失效价位、操作判定状态 | — |
+
+### 口径说明
+- 线段为特征序列分型的简化移植：只做 `exclude_included=True` 单向前包含合并与 chan.py 分型判据，尾部未成段显式标注 `basis="tail"` 而非强行补全；30 分钟样本 `down 0~8` 确认为 `fx`（与手工推演一致），首版双向包含合并导致误判 `fx_gap` 的问题已修正。
+- `invalidated` 是固定失效位的机械判定，不删除历史买卖点；`signal_stats` 为样本内前向统计（不计成本、无滑点），不构成回测框架。
+
+### 已知限制
+- 未实现：回测/交易框架、多级别联立（区间套）、信号函数体系、增量逐 Bar 计算（当前仍为整段批处理）。
+- npm 公共发布仍待配置 `NPM_TOKEN`；预编译 wheel 仍为 `macOS arm64 / CPython 3.13`。
+
 ## [v3.1.0] — 2026-12-19
 
 **三端同源：新增 WebAssembly 目标（在线站点由内置 JS 引擎迁移到 Rust/WASM）+ npm 包更名为 scoped 包并拆分 6 个平台子包。** `chanlun-core` 算法零改动，与 v3.0.0 两份黄金样本逐字段一致（仅 `engine_version` 变为 `v3.1.0`）。

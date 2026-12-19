@@ -4,17 +4,17 @@
 //! WASM 环境没有文件系统，因此**不暴露** `analyze_csv`；输入为 K 线 JSON 字符串。
 //!
 //! 导出：
-//! - [`engine_version`]：引擎版本号（如 `v3.1.0`）
+//! - [`engine_version`]：引擎版本号（如 `v3.2.0`）
 //! - [`analyze_klines_json`]：输入 K 线 JSON 数组，返回扩展 JSON——
-//!   在标准 [`chanlun_core::Analysis`] 全部字段之上追加 `macd_series{dif,dea,hist}`、`dates`、`closes`、`raw_count`，
+//!   在标准 [`chanlun_core::Analysis`] 全部字段之上追加 `macd_series{dif,dea,hist}`、`rsi_series`、`dates`、`closes`、`raw_count`，
 //!   供前端图表绘制逐 bar 的 MACD 柱与日期轴（核心 schema 与黄金样本保持不变）。
 //!
 //! 口径与 `chanlun_core::analyze_klines` 完全一致（直接调用它），本层只做序列化与两个附加字段。
 
-use chanlun_core::{analyze_klines, macd, Kline, ENGINE_VERSION};
+use chanlun_core::{analyze_klines, macd, rsi, Kline, ENGINE_VERSION};
 use wasm_bindgen::prelude::*;
 
-/// 引擎版本号，如 `"v3.1.0"`
+/// 引擎版本号，如 `"v3.2.0"`
 #[wasm_bindgen]
 pub fn engine_version() -> String {
     ENGINE_VERSION.to_string()
@@ -39,7 +39,7 @@ fn round_to(x: f64, n: i32) -> f64 {
 /// 分析 K 线数组（JSON 字符串）。
 ///
 /// 入参：`[{"date":"2026-07-27","open":49.5,"high":55.03,"low":38.11,"close":49.0,"volume":29901292}, ...]`
-/// 返回：标准 `Analysis` JSON（snake_case，同 Python/Node 接口）+ `macd_series` + `dates` + `closes` + `raw_count`
+/// 返回：标准 `Analysis` JSON（snake_case，同 Python/Node 接口）+ `macd_series` + `rsi_series` + `dates` + `closes` + `raw_count`
 #[wasm_bindgen]
 pub fn analyze_klines_json(klines_json: &str, label: &str) -> Result<String, JsError> {
     let klines: Vec<Kline> = serde_json::from_str(klines_json)
@@ -54,6 +54,7 @@ pub fn analyze_klines_json(klines_json: &str, label: &str) -> Result<String, JsE
     let dates: Vec<String> = sorted.iter().map(|k| norm_dt(&k.date)).collect();
     let closes: Vec<f64> = sorted.iter().map(|k| k.close).collect();
     let m = macd(&closes, 12, 26, 9);
+    let rsi_series: Vec<f64> = rsi(&closes, 14).iter().map(|&x| round_to(x, 2)).collect();
 
     let analysis = analyze_klines(&klines, label, None).map_err(|e| JsError::new(&e))?;
     let mut v = serde_json::to_value(&analysis).map_err(|e| JsError::new(&e.to_string()))?;
@@ -72,6 +73,7 @@ pub fn analyze_klines_json(klines_json: &str, label: &str) -> Result<String, JsE
             "hist": m.hist.iter().map(|&x| round_to(x, 4)).collect::<Vec<_>>(),
         }),
     );
+    obj.insert("rsi_series".into(), serde_json::json!(rsi_series));
     obj.insert("dates".into(), serde_json::json!(dates));
     obj.insert("closes".into(), serde_json::json!(closes));
     obj.insert("raw_count".into(), serde_json::json!(klines.len()));

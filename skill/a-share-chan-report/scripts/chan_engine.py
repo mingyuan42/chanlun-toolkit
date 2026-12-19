@@ -9,18 +9,31 @@
     summarize(path, label)     -> str      人类可读摘要
     CLI: python3 chan_engine.py <csv> [--label 名称] [--json out.json]
 
-口径（v3.1.0，与 v3.0.0 / v2.1 逐字段一致）：
+口径（v3.2.0）：
   1. K线包含处理：方向由「前两根非包含K线」决定，端点取原始K线真实极值；
   2. 严格笔：端点原始K线间隔 ≥4（含端点共 5 根）、顶底交替、同向更极端则延伸端点；
   3. 中枢：三笔重叠成枢（ZG=min(高)、ZD=max(低)），后续笔与 [ZD,ZG] 有重叠则延伸，记录 GG/DD；
   4. 笔力度：MACD 同向柱面积 + 柱峰极值 + 幅度 + 跨度；
   5. 背驰：双指标（面积比 / 柱峰比，阈值 0.9）；
   6. 形态学买卖点：一类=创新极值+背驰；二类=一类后回撤不破前极值；
-     三类=离开中枢后的首次回抽不回中枢（低点>ZG / 高点<ZD；每个中枢仅判定一次）。
+     三类=离开中枢后的首次回抽不回中枢（低点>ZG / 高点<ZD；每个中枢仅判定一次）；
+  7. 线段（v3.2.0）：特征序列分型法（参考 chan.py SegListChan/EigenFX，exclude_included=True）：
+     与线段反向的笔为特征元素，仅「当前元素包含新笔」才合并；up 找顶分型 / down 找底分型，
+     不成立丢首元素重放；终点取分型极值笔的前一笔；basis=fx / fx_gap / tail；
+     成段 >=3 笔（奇数），方向交替；
+  8. 走势定位（v3.2.0）：相邻中枢 ZD>前 ZG 记 up、ZG<前 ZD 记 down、否则 overlap；
+     kind=up->uptrend / down->downtrend / 否则 consolidation；另给 last_zs_pos / last_zs_pct；
+  9. 笔力度补充（v3.2.0）：metrics.rsi（区间 RSI14 极值）、vol / vol_avg（原始 K 线量合计/均值）；
+ 10. 买卖点确认（v3.2.0）：checks{macd,rsi,vol,score} 相对前一同向笔；
+ 11. 买卖点失效位与状态（v3.2.0）：stop_price（一/二类=信号价，三类买=ZG、三类卖=ZD），
+     raw_index+1 起买 low<stop / 卖 high>stop 即 invalidated 并记 invalidated_dt；
+     mfe_pct = 至失效或末尾的最大有利变动(%)，bars_after = 信号后根数；
+ 12. 信号历史统计（v3.2.0）：signal_stats（total/buy/sell/invalidated/valid +
+     持有 3/5/10/20 根的 samples/wins/win_rate/avg|max|min_return，不计成本）。
 
 依赖：`chanlun_rs` 原生扩展。安装方式（二选一）：
   pip install ./crates/chanlun-py          # 从仓库源码构建（需 Rust 工具链）
-  pip install chanlun_rs-3.1.0-*.whl       # Release 附件中的预编译 wheel
+  pip install chanlun_rs-3.2.0-*.whl       # Release 附件中的预编译 wheel
 """
 import argparse
 import json
