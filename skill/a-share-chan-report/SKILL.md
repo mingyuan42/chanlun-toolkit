@@ -1,6 +1,6 @@
 ---
 name: a-share-chan-report
-description: 对 A 股个股做缠论结构分析并生成带交互图表的 HTML 研报。当用户提出"缠论分析某股票走势""用缠论看XX""生成缠论报告""分型/笔/中枢/背驰/买卖点分析"等需求时使用本技能。涵盖标的核对→K线取数→缠论结构计算（分型/笔/中枢/背驰）→交叉验证→ECharts研报生成→JS语法自检→浏览器渲染验证的完整闭环。适用于 A 股沪深京个股、指数。
+description: 对 A 股个股做缠论结构分析并生成带交互图表的 HTML 研报。当用户提出"缠论分析某股票走势""用缠论看XX""生成缠论报告""分型/笔/中枢/背驰/买卖点分析"等需求时使用本技能。涵盖标的核对→统一数据源取数（market_data.py：A股/港股/美股/全球指数，腾讯/同花顺/Yahoo/新浪多源降级）→缠论结构计算（分型/笔/中枢/背驰）→交叉验证→ECharts研报生成→JS语法自检→浏览器渲染验证的完整闭环。适用于 A 股沪深京个股、指数（港美股/全球指数可复用同一引擎与数据层）。
 agent_created: true
 ---
 
@@ -16,13 +16,15 @@ agent_created: true
 
 - 用户要求对某 A 股标的做缠论/结构分析，或生成相关报告/研报页面。
 - 用户提到分型、笔、中枢、背驰、一买/二买/三买、一卖等缠论术语并希望落到具体标的。
-- 不适用于：纯基本面/估值分析（用 workbuddy-finance-skill 的个股研究 reference）、美股/港股（缠论引擎可跑但数据源与展示需另行适配）。
+- 不适用于：纯基本面/估值分析（用 workbuddy-finance-skill 的个股研究 reference）。
+- 港美股 / 全球指数：`market_data.py` 已支持取数、缠论引擎同样可跑；但研报版式与红涨绿跌配色按 A 股习惯设计，用于港美股时须在 narrative 中说明配色口径。
 
 ## 前置依赖
 
-1. **金融数据 MCP**（必需）：优先 `tdx-connector`（tdx_lookup_stock / tdx_kline）取数；`westock-mcp`（data_search / data_profile）做标的核对与背景补充。这两个连接器在会话中应已连接。
-2. **Python 环境**：pandas（报告脚本用）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-4.0.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
-3. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
+1. **统一数据层 `scripts/market_data.py`**（首选取数）：仅依赖 `requests`，接口移植自 [a-stock-data](https://github.com/simonlin1212/a-stock-data)（A 股腾讯/同花顺 K 线、腾讯行情）与 [global-stock-data](https://github.com/simonlin1212/global-stock-data)（港美股/全球 Yahoo/新浪/腾讯/同花顺 K 线、行情），按市场自动路由并多源降级；用法与来源矩阵见 `references/data_sources.md`。
+2. **金融数据 MCP**（核对与兜底）：`tdx-connector`（tdx_lookup_stock 核对代码；`market_data.py` 不可用时用 tdx_kline 兜底）与 `westock-mcp`（data_search / data_profile 做标的核对与公司概况）。这两个连接器在会话中应已连接。
+3. **Python 环境**：pandas（报告脚本用）+ requests（数据层）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-4.0.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
+4. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
 
 ## 工作流（按顺序执行）
 
@@ -34,11 +36,30 @@ agent_created: true
 
 用 `tdx_lookup_stock(query=名称)` 确认代码与 setcode；必要时用 `westock-mcp data_search` 交叉确认。不要凭记忆写代码。同时用 `westock-mcp data_profile` 取公司概况（名称、上市日期、发行价、主营业务）——用于报告头部 META 和风险提示。
 
-### Step 3 — 拉取 K 线数据
+### Step 3 — 拉取 K 线数据（统一数据源 `market_data.py`）
 
-用 `tdx_kline` 取日线：`period="4"`，`tqFlag="1"`（前复权），`wantNum=300`（新股按实际可得根数），`setcode` 按市场（沪市 1 / 深市 0 / 北交所 2）。必要时另取周线 `period="5"` 辅助判断大级别背景。
+用本技能自带的数据层取数（**默认走这里**，不要手工拼接口）：
 
-将返回的 `Rows` 转换为 CSV，列：`date,open,high,low,close,volume`（volume 用 Rows.Volume，按时间升序）。保存到工作区，例如 `<标的>_daily.csv`。
+```bash
+# 日线：默认前复权 qfq；--limit 300 取最近 300 根（不传则取全部可得历史）
+python3 <skill>/scripts/market_data.py <代码> --period day --limit 300 \
+  --out <标的>_daily.csv --meta <标的>_daily.meta.json
+
+# 次级别（可选）：30 分钟（分钟线不复权；腾讯最多最近 320 根，更早自动/可指定 --source ths）
+python3 <skill>/scripts/market_data.py <代码> --period m30 --limit 320 \
+  --out <标的>_30min.csv --meta <标的>_30min.meta.json
+
+# 实时行情 / 指定数据源 / 指定区间
+python3 <skill>/scripts/market_data.py <代码> --quote
+python3 <skill>/scripts/market_data.py <代码> --period day --source ths --start 2026-01-01
+```
+
+- 代码写法：A 股 `688825` / `sh688825` / `688825.SH` / 北交所 `920982`；港股 `00700.HK`；美股 `AAPL`；全球 `7203.T`、`^GSPC`。自动识别，也可 `--market a|hk|us|global`。
+- 输出 CSV：`date,open,high,low,close,volume,amount`（`chan_engine.py` 可直接读取；`volume` 统一为股，`amount` 为元/当地货币；日线 `date=YYYY-MM-DD`，分钟线 `YYYY-MM-DD HH:MM`）。
+- 元数据 JSON（`--meta`）：记录实际命中 `source` / `source_url` / `adjust`、`warnings` 与 `fallbacks`（降级原因），**报告中的数据来源与口径必须以此为准**。
+- 数据源降级链：A 股 腾讯→同花顺（北交所自动走同花顺）；港股/美股/全球 Yahoo→腾讯→同花顺（美股再加新浪兜底）；复权口径不支持时自动降级并写入 `warnings`（以返回的 `adjust` 为准）。详见 `references/data_sources.md`。
+- 若数据层在本机全部失败，可用 `tdx_kline`（日线 `period="4"`、`tqFlag="1"`、`wantNum=300`、`setcode` 沪 1/深 0/北 2；30 分钟 `period="2"`、15 分钟 `"1"`、60 分钟 `"3"`）兜底，把 `Rows` 转成同名列的 CSV（按时间升序）。
+- 另可用 `westock-mcp` 的 `data_quote` 等做价格交叉核对；报告中的来源标注以实际使用的数据层 `source` 为准。
 
 ### Step 4 — 运行缠论引擎
 
@@ -71,7 +92,7 @@ python3 <finance-skill>/scripts/run_signal.py --engine basic --input <csv> --cod
 
 依据 Step 4/5 的结构结果，按 `references/narrative_schema.md` 填写 `narrative.json`（结论、KPI、关键价位、买卖点状态、风险提示等文字）。这是唯一需要 agent 判断的环节，务必让每个结论都能对应到结构数据。
 
-**多周期（可选）**：若用户要求增加某5分钟/30分钟/60分钟等次级别，按相同方式取数并跑引擎（30分钟用 `tdx_kline period="2"`，15分钟 `"1"`，60分钟 `"3"`）。注意：分钟线数据量大可能超出工具返回上限而落盘到缓存——若缓存路径禁止脚本访问，降级用东方财富公开 API（见下方备注）取同周期前复权数据。跑完引擎得到第二组 `<analysis30.json>`，生成时传入：
+**多周期（可选）**：若用户要求增加某 5 分钟/30 分钟/60 分钟等次级别，用同一条命令换 `--period`（`m5/m15/m30/m60`，分钟线为不复权）并跑引擎，例如 30 分钟：`market_data.py <代码> --period m30 --limit 320 --out <标的>_30min.csv`。跑完引擎得到第二组 `<analysis30.json>`，生成时传入：
 
 ```bash
 python3 <skill>/scripts/build_report.py \
@@ -90,9 +111,7 @@ narrative 中补充 `m30_summary`/`m30_divergence`/`m30_resonance` 三个字段�
 
 脚本会自动执行 JS 语法自检（node --check）；若报语法错误，按提示修正 narrative 中的字符串（尤其是跨行/引号）后重跑。
 
-> 分钟线降级取数（东方财富，前复权 klt=30）：
-> `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.<代码>&fields1=f1,f2,f3,f4,f5&fields2=f51,f52,f53,f54,f55,f56,f57&klt=30&fqt=1&end=20500101&lmt=500`
-> 返回 klines 每项逗号分隔：f51 时间, f52 开, f53 收, f54 高, f55 低, f56 量。转成 CSV 列 `date,open,high,low,close,volume`。报告中须标注该数据源。
+（分钟线取数统一由 `market_data.py --period m30|m15|m5|m60` 完成；不再使用东方财富公开接口兜底。）
 
 ### Step 7 — 渲染验证
 
@@ -103,7 +122,7 @@ python3 <skill>/scripts/verify_render.py <输出.html> --screenshot <check.png>
 
 ### Step 8 — 交付
 
-用 `present_files` 打开 HTML 报告。回复中给出核心结论（判断、结构、背驰、关键价位、风险），并在末尾保留模板中的免责声明口径。工作区保留 `<标的>_daily.csv` 与分析脚本以便复跑。
+用 `present_files` 打开 HTML 报告。回复中给出核心结论（判断、结构、背驰、关键价位、风险），并在末尾保留模板中的免责声明口径。工作区保留 `<标的>_daily.csv`、`<标的>_daily.meta.json` 与分析脚本以便复跑（数据来源标注取自 meta 的 `source`）。
 
 ## 关键判读规则
 
@@ -115,12 +134,14 @@ python3 <skill>/scripts/verify_render.py <输出.html> --screenshot <check.png>
 a-share-chan-report/
 ├── SKILL.md                      # 本文件：工作流
 ├── scripts/
+│   ├── market_data.py            # 统一行情采集：A股/港股/美股/全球指数（腾讯/同花顺/Yahoo/新浪多源降级，输出 CSV+元数据）
 │   ├── chan_engine.py            # 缠论引擎 v4 的 Python 接口封装（Rust chanlun-core / chanlun_rs；严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
 │   ├── build_report.py           # 套模板生成 HTML + JS 自检
 │   └── verify_render.py          # 起服务 + playwright 渲染验证
 ├── assets/
 │   └── report_template.html      # ECharts 研报模板（占位符）
 └── references/
+    ├── data_sources.md           # 统一数据源：接口来源、市场路由/降级链、复权与成交量口径
     ├── narrative_schema.md       # narrative.json 字段说明
     └── chan_rules.md             # 缠论判读规则与避坑
 ```

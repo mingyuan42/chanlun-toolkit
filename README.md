@@ -64,15 +64,15 @@ chanlun-toolkit/
 │   └── chanlun-wasm/pkg/              # WASM 产物：chanlun_wasm.js / chanlun_wasm_bg.wasm / .d.ts
 ├── skill/a-share-chan-report/         # 研报 Skill（Python 接口 + 8 步 SOP + 模板 + 渲染验证）
 │   ├── SKILL.md
-│   ├── scripts/{chan_engine.py, build_report.py, verify_render.py}
+│   ├── scripts/{market_data.py, chan_engine.py, build_report.py, verify_render.py}
 │   ├── assets/report_template.html
-│   └── references/{chan_rules.md, narrative_schema.md}
+│   └── references/{data_sources.md, chan_rules.md, narrative_schema.md}
 ├── examples/                          # 回归样本（长鑫科技 688825：日线 99 根、30 分钟 256 根）+ 黄金输出
 ├── scripts/
 │   ├── build-bindings.sh              # 一键构建 Python wheel + Node 原生插件
 │   ├── build-wasm.sh                  # 构建 WASM 包（--sync-site 同步到站点）
 │   └── pack-npm.mjs                   # 组装 6 个平台子包 + 主包 → dist/npm/*.tgz
-├── tests/                             # compare_expected.py / test_python_api.py / test_node_api.mjs / test_wasm.mjs / ts/ / run_tests.sh（5 阶段）
+├── tests/                             # compare_expected.py / test_python_api.py / test_skill_market_data.py / test_node_api.mjs / test_wasm.mjs / ts/ / run_tests.sh（5 阶段）
 ├── .github/workflows/ci.yml           # core+py+node 回归 / wasm 回归 / tsc 类型检查 / 6 平台 napi 矩阵 + npm 打包发布
 ├── CHANGELOG.md
 └── LICENSE
@@ -209,6 +209,7 @@ node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/b
 | `cargo test -p chanlun-core` | 舍入 / EMA / 日期归一化单测 + 原文规则单测（线段三笔重叠、走势类型、失效位）+ `tests/golden.rs` 两份黄金样本逐字段回归 + 非法输入报错 |
 | Rust CLI | 输出 JSON 与 `examples/*.expected.json` 逐字段比对 |
 | `tests/test_python_api.py` | `chanlun_rs` 原生接口、`chan_engine.py` 封装、K 线数组入口、摘要、唯一性约束、错误输入 |
+| `tests/test_skill_market_data.py` | 统一行情数据层 `market_data.py` 离线单测：标的解析、周期/复权归一、整理与周月合成、多源降级链与 `warnings`、CSV 输出（不发网络请求） |
 | `tests/test_node_api.mjs` | 平台感知加载器、`analyzeCsv`、`parseCsvFile → analyze`、乱序输入、空输入报错、版本号 |
 | `tests/test_wasm.mjs` | WASM 输出与黄金样本逐字段一致、`macd_series` 与 `macd.hist/hist5` 对齐、乱序与错误输入 |
 | `tsc --noEmit`（CI） | `tests/ts/types_check.ts` 严格类型检查（含 `@ts-expect-error` 反向校验，如 `r.rsi` / `signal_stats` 已不存在） |
@@ -290,7 +291,8 @@ pip install ./crates/chanlun-py         # 安装引擎扩展 chanlun_rs（或安
 | 依赖 | 用途 | 缺失时 |
 |---|---|---|
 | `chanlun_rs`（本仓库 PyO3 扩展） | 缠论结构计算 | `chan_engine.py` 直接报错并给出安装命令 |
-| `tdx-connector`（通达信 MCP） | 日线/分钟 K 线取数（前复权） | 可自备 CSV 直接跑引擎 |
+| `requests` | `market_data.py` 统一取数（A 股 / 港股 / 美股 / 全球指数） | 可用自备 CSV 直接跑引擎 |
+| `tdx-connector`（通达信 MCP） | 备用数据源 / 与统一数据层核对 | 可自备 CSV 直接跑引擎 |
 | `westock-mcp` / `workbuddy-finance-skill` | 标的核对、交叉验证引擎 | 跳过交叉验证 |
 | pandas | `build_report.py` 生成报告 | 无法出报告 |
 | node | 报告 JS 语法自检 | 跳过 |
@@ -302,6 +304,11 @@ pip install ./crates/chanlun-py         # 安装引擎扩展 chanlun_rs（或安
 
 ```bash
 S=skill/a-share-chan-report
+# ① 统一数据层取数：输出引擎可直接消费的 CSV + 元数据 JSON（自动选源与降级）
+python3 $S/scripts/market_data.py 688825 --period day  --limit 300 --out data/daily.csv --meta data/daily.meta.json
+python3 $S/scripts/market_data.py 688825 --period m30  --limit 320 --out data/m30.csv   --meta data/m30.meta.json
+python3 $S/scripts/market_data.py 00700.HK --quote      # 港股/美股/全球指数同一入口：AAPL、^GSPC、^HSI
+# ② 引擎计算 → ③ 出报告
 python3 $S/scripts/chan_engine.py  data/daily.csv --label "标的(代码) 日线" --json /tmp/daily.json
 python3 $S/scripts/chan_engine.py  data/m30.csv   --label "标的(代码) 30分钟" --json /tmp/m30.json
 python3 $S/scripts/build_report.py --csv data/daily.csv --analysis /tmp/daily.json \
@@ -310,7 +317,7 @@ python3 $S/scripts/build_report.py --csv data/daily.csv --analysis /tmp/daily.js
 python3 $S/scripts/verify_render.py report.html --screenshot check.png
 ```
 
-研报特性：ECharts K 线 + 中枢区间底色与角标 + ZG/ZD 水平虚线 + 顶底分型点 + 买卖点标记 + MACD 副图；**日线蓝色、30 分钟紫色**双级别区分；输出单个自包含 HTML。`narrative.json` 字段与写法见 `skill/a-share-chan-report/references/narrative_schema.md` 与 `chan_rules.md`。
+研报特性：ECharts K 线 + 中枢区间底色与角标 + ZG/ZD 水平虚线 + 顶底分型点 + 买卖点标记 + MACD 副图；**日线蓝色、30 分钟紫色**双级别区分；输出单个自包含 HTML。`narrative.json` 字段与写法见 `skill/a-share-chan-report/references/narrative_schema.md` 与 `chan_rules.md`；统一数据层支持的标的写法、市场/周期/复权矩阵、降级链与已知限制见 `skill/a-share-chan-report/references/data_sources.md`。
 
 ---
 
@@ -323,6 +330,8 @@ v4.0.0 起**口径以缠论原文为唯一依据**，下列开源仓库仅用于
 | [Vespa314/chan.py](https://github.com/Vespa314/chan.py) | 严格笔 `check_fx_valid=strict`、`end_is_peak`、BSPointList（`divergence_rate` / `max_bs2_rate`）、`macd_algo=peak` 柱峰口径 | 笔/中枢/背驰/买卖点与原文第 17/18/20/21/24/37/43/62/65/77 课一致；柱峰作为面积比较的辅助离散量保留，其余多指标与 `bi_fx_check` 复合校验不引入 |
 | [yijixiuxin/chanlun-pro](https://github.com/yijixiuxin/chanlun-pro) | 买卖点状态追踪思想 | 落地为 `stop_price` / `status` / `invalidated_dt`，规则由原文第 17/20/21 课定义推出，不做回测框架 |
 | [waditu/czsc](https://github.com/waditu/czsc) | 数据模型与信号函数体系 | v4.0.0 移除无原文依据的 `signal_stats` 前向收益统计；引擎自包含，无运行时依赖 |
+| [simonlin1212/a-stock-data](https://github.com/simonlin1212/a-stock-data) | A 股行情接口与解析规则（腾讯 K 线/实时报价、同花顺 K 线、标的规范化） | 移植进 Skill 的统一行情层 `market_data.py`（Apache-2.0，见文件头致谢）：`_parse_a_ticker` / `_a_tencent_kline` / `_a_ths_kline` / `_quote_a`，口径统一为「成交量=股、默认前复权」 |
+| [simonlin1212/global-stock-data](https://github.com/simonlin1212/global-stock-data) | 港/美/全球指数行情接口与解析规则（Yahoo、腾讯港美、同花顺、新浪） | 移植进 `market_data.py` 的全球适配器（`_g_yahoo_kline` / `_g_tencent_kline` / `_g_ths_kline` / `_g_sina_us_kline` / `_g_sina_world_kline` 及港美报价），含港股休市假行剔除、指数与复权降级 `warnings` |
 
 已知差异：笔与买卖点属「流派口径」问题，本引擎一律取原文定义（第 62/65/77 课严格笔、第 67/78 课线段两种情况的当下确认），不再对齐任何第三方库的实现细节；原文只给定性表述处用可调参数离散化并在 `docs/chan_original_basis.md` 标注。
 

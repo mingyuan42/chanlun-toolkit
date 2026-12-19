@@ -2,6 +2,22 @@
 
 本项目遵循语义化版本；引擎版本号同时写入 Python `analyze()` 的 `engine_version` 字段。
 
+## [Unreleased] — 2026-12-19
+
+**Skill 新增统一行情数据层 `market_data.py`：移植 [simonlin1212/a-stock-data](https://github.com/simonlin1212/a-stock-data) 与 [simonlin1212/global-stock-data](https://github.com/simonlin1212/global-stock-data)（均 Apache-2.0）的行情接口与解析规则，A 股 / 港股 / 美股 / 全球指数一个入口取数，自动选源与多源降级。** 仅 Skill 层新增，未改动引擎算法（`engine_version` 仍为 `v4.0.0`）。
+
+### 新增
+- `skill/a-share-chan-report/scripts/market_data.py`
+  - `fetch_kline(symbol, period, adjust, start, end, limit, source, market)` / `fetch_quote(symbol, market)` / `write_csv()` / `format_summary()`；CLI `market_data.py <标的> [--market auto|a|hk|us|global] [--period day|week|month|m1|m5|m15|m30|m60] [--adjust qfq|hfq|none] [--start/--end/--limit/--source/--out/--meta/--quote/--json]`
+  - 标的规范化：A 股 `600519` / `sh600519` / `600519.SH` / 北交所 `920982` / 指数 `000001.XSHG`；港股 `00700.HK`；美股 `AAPL` / `usAAPL` / `AAPL.US`；全球指数 `^GSPC` / `^HSI` / `^TWII` 等；前缀与后缀矛盾直接报错
+  - 数据源链：A 股 腾讯 → 同花顺；港股 Yahoo → 腾讯 → 同花顺；美股 Yahoo → 腾讯 → 同花顺 → 新浪（仅最后备胎）；全球指数 Yahoo → 腾讯 → 同花顺 → 新浪；`--source` 可指定单一源
+  - 口径归一：成交量统一为**股**（腾讯 A 股非 688/689 手×100）；日/周/月默认前复权、分钟默认不复权；周/月线不足时由日线按周一起点/月初合成；复权或周期不支持时自动降级并在 `warnings` 记录，`meta.adjust_used` 为实际口径
+  - 输出 CSV 列 `date,open,high,low,close,volume,amount`（引擎直接消费）+ 元数据 JSON（`source/source_url/count/start/end/adjust_used/warnings/fallbacks`）
+  - 港美股报价 `--quote`：腾讯/新浪实时快照
+- `skill/a-share-chan-report/references/data_sources.md`：标的写法、市场/周期/复权矩阵、各源解析关键规则、口径说明与已知限制
+- `tests/test_skill_market_data.py`：9 个离线单测（标的解析、周期/复权归一、整理与周月合成、降级链与 warnings、CSV 输出），接入 `tests/run_tests.sh` 第 3 阶段
+- `tests/run_tests.sh`、`SKILL.md`（Step 3 改为 `market_data.py` 统一取数，`tdx_kline` 降为人工兜底）、`README.md` 同步
+
 ## [v4.0.0] — 2026-12-19
 
 **口径回归缠论原文：所有实现以《教你炒股票》108 课原文为依据或由原文定义推出（逐条溯源见 [`docs/chan_original_basis.md`](./docs/chan_original_basis.md)）。移除 v3.2.0 中无原文依据的指标与统计，按原文重做线段、走势类型、买卖点失效位与状态。**
