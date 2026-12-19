@@ -1,6 +1,6 @@
 {
   "name": "@chanlun/engine",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "缠论结构引擎 chanlun-core 的 TypeScript/Node 接口：包含处理 · 分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点（napi-rs 原生插件，多平台预编译）",
   "main": "index.js",
   "types": "index.d.ts",
@@ -35,12 +35,12 @@
     "pack:all": "node ../../scripts/pack-npm.mjs"
   },
   "optionalDependencies": {
-    "@chanlun/engine-darwin-arm64": "4.0.0",
-    "@chanlun/engine-darwin-x64": "4.0.0",
-    "@chanlun/engine-linux-x64-gnu": "4.0.0",
-    "@chanlun/engine-linux-x64-musl": "4.0.0",
-    "@chanlun/engine-linux-arm64-gnu": "4.0.0",
-    "@chanlun/engine-win32-x64-msvc": "4.0.0"
+    "@chanlun/engine-darwin-arm64": "4.0.1",
+    "@chanlun/engine-darwin-x64": "4.0.1",
+    "@chanlun/engine-linux-x64-gnu": "4.0.1",
+    "@chanlun/engine-linux-x64-musl": "4.0.1",
+    "@chanlun/engine-linux-arm64-gnu": "4.0.1",
+    "@chanlun/engine-win32-x64-msvc": "4.0.1"
   },
   "devDependencies": {
     "@napi-rs/cli": "^2.18.4"

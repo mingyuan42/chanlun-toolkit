@@ -1,5 +1,5 @@
 /**
- * @chanlun/engine · 缠论结构引擎 TypeScript 类型声明（v4.0.0）
+ * @chanlun/engine · 缠论结构引擎 TypeScript 类型声明（v4.0.1）
  *
  * 输出字段统一 snake_case，与 Rust 核心 / Python 接口 / examples/*.expected.json 一致。
  * 口径以《教你炒股票 108 课》原文为依据（规则与课号对照见仓库 docs/chan_original_basis.md）。

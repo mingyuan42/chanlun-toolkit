@@ -2,9 +2,18 @@
 
 本项目遵循语义化版本；引擎版本号同时写入 Python `analyze()` 的 `engine_version` 字段。
 
-## [Unreleased] — 2026-12-19
+## [v4.0.1] — 2026-12-19
 
-**Skill 新增统一行情数据层 `market_data.py`：移植 [simonlin1212/a-stock-data](https://github.com/simonlin1212/a-stock-data) 与 [simonlin1212/global-stock-data](https://github.com/simonlin1212/global-stock-data)（均 Apache-2.0）的行情接口与解析规则，A 股 / 港股 / 美股 / 全球指数一个入口取数，自动选源与多源降级。** 仅 Skill 层新增，未改动引擎算法（`engine_version` 仍为 `v4.0.0`）。
+**引擎修正线段划分两处原文实现偏差（第 65/71 课）；Skill 新增统一行情数据层 `market_data.py`（移植 a-stock-data / global-stock-data 接口）。** 黄金样本（长鑫科技日线/30 分钟）输出不变；贵州茅台 30 分钟线段由 1 段伪 `tail` 修正为 3 段。
+
+### 引擎修复（v4.0.1）
+- **起点三笔无重叠不再截断**（第 65 课）：`build_segments` 在数据起点三笔无重叠（起点落在原线段中途）时后移起点重新寻找可成段的三笔，不再直接跳出并输出不足三笔的伪 `tail`；`tail` 至少三笔（极端点在首笔时不输出）
+- **特征序列首对元素包含方向取反**（第 71 课「特征序列的元素的方向，和其对应的段的方向是刚好相反的」）：`standard_feature` 首对元素包含时以 `!seg_up`（向上段向下合并 / 向下段向上合并）为初始合并方向；`reverse_feature_confirmed` 同步以 `!rev_up`（第 78 课严格包含处理）
+- 影响：贵州茅台 30 分钟输出由「1 段 down 笔0~0 tail」修正为 3 段（up 笔1~5 fx、down 笔6~14 fx、up 笔15~25 fx_gap 待确认）；黄金样本不变
+- 新增/强化 `segment_rules_original_text` 单测（起点后移、不足三笔不出段、首对特征元素包含方向）；`docs/chan_original_basis.md` 同步
+- 版本号：`ENGINE_VERSION = v4.0.1`；`Cargo.toml` / npm 包 / 测试 / 文档同步
+
+### Skill 新增：统一行情数据层（`market_data.py`）
 
 ### 新增
 - `skill/a-share-chan-report/scripts/market_data.py`

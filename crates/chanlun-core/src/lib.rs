@@ -2,7 +2,7 @@
 //!
 //! 单一实现，供 Python（PyO3）、TypeScript/Node（napi-rs）与 WebAssembly（wasm-bindgen）三种接口复用。
 //!
-//! ## 算法口径（v4.0.0 · 以《教你炒股票 108 课》原文为依据）
+//! ## 算法口径（v4.0.0 口径；v4.0.1 修正线段划分两处原文实现偏差 · 以《教你炒股票 108 课》原文为依据）
 //!
 //! 所有规则均直接取自缠中说禅原文，或在原文定义上做明确的离散化/笔级别近似（逐条见
 //! `docs/chan_original_basis.md`）：
@@ -41,7 +41,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const ENGINE_VERSION: &str = "v4.0.0";
+pub const ENGINE_VERSION: &str = "v4.0.1";
 
 /* ============================ 参数与输入 ============================ */
 
@@ -544,7 +544,8 @@ struct FeatureElem {
 }
 
 /// 标准特征序列（第 67 课）：以与线段方向相反的笔为特征元素，按一般 K 线包含关系做非包含处理
-/// （第 65 课：方向由前两根非包含元素判定；序列仅有 1 个元素时以该段方向作为初始方向）。
+/// （第 65 课：方向由前两根非包含元素判定；第 71 课：特征序列元素方向与对应线段方向相反，
+///  因此首对元素包含时以「反向」为初始合并方向——向上段取向下合并、向下段取向上合并）。
 fn standard_feature(bis: &[Bi], start: usize, seg_up: bool) -> Vec<FeatureElem> {
     let mut elems: Vec<FeatureElem> = Vec::new();
     let mut i = start + 1;
@@ -574,7 +575,7 @@ fn standard_feature(bis: &[Bi], start: usize, seg_up: bool) -> Vec<FeatureElem> 
             let p = &elems[elems.len() - 2];
             last.high > p.high || (last.high == p.high && last.low > p.low)
         } else {
-            seg_up
+            !seg_up
         };
         let (nh, nl) = if up {
             (last.high.max(cur.high), last.low.max(cur.low))
@@ -638,7 +639,8 @@ enum Confirm {
 }
 
 /// 第 67 课第二种情况：从分型极值开始的相反方向序列，其特征序列出现分型（不分第一二种情况）。
-/// 第 78 课：第二特征序列须严格按包含关系处理。若原方向先创出新极值，则候选分型不成立（Invalid）。
+/// 第 78 课：第二特征序列须严格按包含关系处理；第 71 课：特征元素方向与反向线段方向相反
+/// （首对元素包含时以 `!rev_up` 为初始合并方向）。若原方向先创出新极值，则候选分型不成立（Invalid）。
 fn reverse_feature_confirmed(bis: &[Bi], end_bi: usize, seg_up: bool) -> Confirm {
     let rev_up = !seg_up;
     let peak = bis[end_bi].end.price;
@@ -675,7 +677,7 @@ fn reverse_feature_confirmed(bis: &[Bi], end_bi: usize, seg_up: bool) -> Confirm
                 let p = &elems[elems.len() - 2];
                 last.high > p.high || (last.high == p.high && last.low > p.low)
             } else {
-                rev_up
+                !rev_up
             };
             let (nh, nl) = if up {
                 (last.high.max(cur.high), last.low.max(cur.low))
@@ -752,7 +754,11 @@ fn build_segments(bis: &[Bi]) -> Vec<Segment> {
             break;
         }
         if !first3_overlap(bis, start) {
-            break;
+            // 第 65 课：线段至少三笔且前三笔必须有重叠。起点处三笔无重叠说明该处不能起段
+            // （数据起点落在原线段中途）：后移起点重新寻找可成段的三笔，而不是在此截断。
+            start += 1;
+            dir_up = bis[start].dir == "up";
+            continue 'outer;
         }
         let mut skip_end = start;
         loop {
@@ -804,7 +810,10 @@ fn build_segments(bis: &[Bi]) -> Vec<Segment> {
         if end < start {
             end = start;
         }
-        segs.push(make_segment(segs.len(), bis, start, end, dir_up, false, "tail"));
+        // 第 65 课：线段至少三笔；极端点在首笔时不足三笔，不构成可标注的线段
+        if end >= start + 2 {
+            segs.push(make_segment(segs.len(), bis, start, end, dir_up, false, "tail"));
+        }
     }
     segs
 }
@@ -1539,6 +1548,31 @@ mod tests {
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].basis, "tail");
         assert!(!segs[0].confirmed);
+        // 第 65 课：起点三笔无重叠（数据起点落在原线段中途）应后移起点，而不是截断或输出不足三笔的伪线段
+        let shifted = vec![
+            mk(0, "up", 12.0, 10.0),
+            mk(1, "down", 14.5, 11.0),
+            mk(2, "up", 16.0, 14.0),
+            mk(3, "down", 15.0, 8.0),
+        ];
+        assert!(!first3_overlap(&shifted, 0));
+        assert!(first3_overlap(&shifted, 1));
+        let segs = build_segments(&shifted);
+        assert_eq!(segs.len(), 1);
+        assert_eq!(segs[0].basis, "tail");
+        assert_eq!((segs[0].start_bi, segs[0].end_bi, segs[0].bis), (1, 3, 3));
+        // 第 71 课：特征序列元素方向与线段方向相反。向上段的特征元素（向下笔）首对包含时按向下合并
+        let feat = vec![
+            mk(0, "up", 13.0, 10.0),
+            mk(1, "down", 12.0, 9.0),
+            mk(2, "up", 13.0, 10.0),
+            mk(3, "down", 11.5, 9.5),
+        ];
+        let std = standard_feature(&feat, 0, true);
+        assert_eq!(std.len(), 1);
+        assert_eq!((std[0].high, std[0].low), (11.5, 9.0));
+        // 不足三笔时不得输出线段
+        assert!(build_segments(&sep).is_empty());
     }
 
     #[test]

@@ -23,7 +23,7 @@ agent_created: true
 
 1. **统一数据层 `scripts/market_data.py`**（首选取数）：仅依赖 `requests`，接口移植自 [a-stock-data](https://github.com/simonlin1212/a-stock-data)（A 股腾讯/同花顺 K 线、腾讯行情）与 [global-stock-data](https://github.com/simonlin1212/global-stock-data)（港美股/全球 Yahoo/新浪/腾讯/同花顺 K 线、行情），按市场自动路由并多源降级；用法与来源矩阵见 `references/data_sources.md`。
 2. **金融数据 MCP**（核对与兜底）：`tdx-connector`（tdx_lookup_stock 核对代码；`market_data.py` 不可用时用 tdx_kline 兜底）与 `westock-mcp`（data_search / data_profile 做标的核对与公司概况）。这两个连接器在会话中应已连接。
-3. **Python 环境**：pandas（报告脚本用）+ requests（数据层）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-4.0.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
+3. **Python 环境**：pandas（报告脚本用）+ requests（数据层）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-4.0.1-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
 4. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
 
 ## 工作流（按顺序执行）
@@ -67,9 +67,9 @@ python3 <skill>/scripts/market_data.py <代码> --period day --source ths --star
 python3 <skill>/scripts/chan_engine.py <csv> --label "<名称>(<代码>)" --json <analysis.json>
 ```
 
-引擎（v4.0.0 = Rust 核心，**所有规则以《教你炒股票》108 课原文为依据或由原文定义推出**，逐条溯源见仓库 `docs/chan_original_basis.md`）输出：合并 K 线数、分型数、**严格笔**序列（第 62/65/77 课：端点原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（第 17/18/20 课：三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（第 24 课：同向 MACD 柱面积/柱峰/幅度/跨度）、**背驰**（第 24/37/43 课：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（第 17/18/20/21 课：一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢，每中枢仅一次），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
+引擎（v4.0.1 = Rust 核心（v4.0.0 原文口径；v4.0.1 修正线段划分），**所有规则以《教你炒股票》108 课原文为依据或由原文定义推出**，逐条溯源见仓库 `docs/chan_original_basis.md`）输出：合并 K 线数、分型数、**严格笔**序列（第 62/65/77 课：端点原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（第 17/18/20 课：三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（第 24 课：同向 MACD 柱面积/柱峰/幅度/跨度）、**背驰**（第 24/37/43 课：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（第 17/18/20/21 课：一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢，每中枢仅一次），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
 
-v4.0.0 原文口径字段（叙事可直接引用，口径见 `references/chan_rules.md`）：
+v4.0.0 原文口径字段（v4.0.1 修正线段划分数值与判定，字段不变；叙事可直接引用，口径见 `references/chan_rules.md`）：
 - **线段 `segs[]`**（第 65/67/71/78 课）：≥3 笔且前三笔有重叠；特征序列按一般 K 线包含关系非包含处理；`basis=fx`（第一种情况：无缺口，已确认）、`fx_gap`（第二种情况：有缺口，须反向特征序列出现分型——`confirmed=false` 即待确认）、`tail`（尾部尚未出现符合两种情况的分型，未确认）。
 - **走势类型 `trend`**（第 17/18/20 课）：`kind=uptrend`（≥2 中枢依次向上且互不重叠）/ `downtrend`（依次向下且互不重叠）/ `consolidation`（仅 1 中枢=盘整、中枢重叠=扩展、方向不一致）；`legs`（相邻中枢 `up/down/overlap` + `gap_pct`）、`last_zs_pos`（收盘相对最近中枢 `above/inside/below`）与 `last_zs_pct`。
 - **失效位与状态**（由原文定义推出）：`stop_price`（一类=信号极值，二类=一类极值，三类买=中枢 ZG、三类卖=中枢 ZD）、`status`（`valid`/`invalidated`）、`invalidated_dt`。叙事中「已失效」必须以 `status=invalidated` 为据，引用失效位与失效时间。

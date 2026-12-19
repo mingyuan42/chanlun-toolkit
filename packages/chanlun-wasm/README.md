@@ -39,7 +39,7 @@ await init({ module_or_path: fs.readFileSync('./pkg/chanlun_wasm_bg.wasm') });
 
 | 函数 | 说明 |
 |---|---|
-| `engine_version()` | 引擎版本号，如 `'v4.0.0'` |
+| `engine_version()` | 引擎版本号，如 `'v4.0.1'` |
 | `analyze_klines_json(klinesJson, label)` | 输入 K 线 JSON 数组，返回扩展 JSON 字符串（见下） |
 
 入参 K 线：`[{ "date": "2026-07-27", "open": 49.5, "high": 55.03, "low": 38.11, "close": 49.0, "volume": 29901292 }]`（`volume` 可省略；内部按规范化日期升序稳定排序）。
@@ -60,4 +60,4 @@ await init({ module_or_path: fs.readFileSync('./pkg/chanlun_wasm_bg.wasm') });
 node tests/test_wasm.mjs     # 在仓库根目录执行；与 examples/*.expected.json 逐字段一致 + 附加字段/鲁棒性检查
 ```
 
-WASM 产物已随 Release 提供 `chanlun-wasm-4.0.0.tar.gz`（解压即得 `pkg/` 内容）；本地未构建时 `tests/run_tests.sh` 的 5/5 阶段会自动跳过。
+WASM 产物已随 Release 提供 `chanlun-wasm-4.0.1.tar.gz`（解压即得 `pkg/` 内容）；本地未构建时 `tests/run_tests.sh` 的 5/5 阶段会自动跳过。

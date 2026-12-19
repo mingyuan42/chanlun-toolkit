@@ -1,7 +1,7 @@
 # chanlun-toolkit · 缠论结构分析工具包
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Engine](https://img.shields.io/badge/engine-v4.0.0-e43716.svg)](#八版本演进)
+[![Engine](https://img.shields.io/badge/engine-v4.0.1-e43716.svg)](#八版本演进)
 [![Rust](https://img.shields.io/badge/core-Rust-000000.svg?logo=rust)](./crates/chanlun-core)
 [![Python](https://img.shields.io/badge/bindings-Python%20%7C%20PyO3-3776ab.svg?logo=python)](./crates/chanlun-py)
 [![TypeScript](https://img.shields.io/badge/bindings-TypeScript%20%7C%20napi--rs-3178c6.svg?logo=typescript)](./packages/chanlun-node)
@@ -16,7 +16,7 @@
 
 > 在线体验（完整站点：108 课原文 + 标的分析（Rust/WASM 实时运行）+ AI 问答）：<https://chanlun-studio.app.workbuddy.host/?sharecode=AVYDE73PPH>
 >
-> 预编译产物（研报 Skill 包、Python wheel、WASM 包、`@chanlun/engine` 主包 + 6 平台子包 tgz）：[GitHub Releases · v4.0.0](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v4.0.0)
+> 预编译产物（研报 Skill 包、Python wheel、WASM 包、`@chanlun/engine` 主包 + 6 平台子包 tgz）：[GitHub Releases · v4.0.1](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v4.0.1)
 
 ---
 
@@ -109,19 +109,19 @@ let r2 = analyze_klines(&klines, "日线", Some(Params { divergence_rate: 0.9, m
 
 ```toml
 [dependencies]
-chanlun-core = { git = "https://github.com/mingyuan42/chanlun-toolkit", package = "chanlun-core", tag = "v4.0.0" }
+chanlun-core = { git = "https://github.com/mingyuan42/chanlun-toolkit", package = "chanlun-core", tag = "v4.0.1" }
 ```
 
 ### 2) Python（PyO3 扩展 `chanlun_rs`）
 
 ```bash
-bash scripts/build-bindings.sh --install-py   # 或：pip install ./crates/chanlun-py；或 pip install chanlun_rs-4.0.0-*.whl
+bash scripts/build-bindings.sh --install-py   # 或：pip install ./crates/chanlun-py；或 pip install chanlun_rs-4.0.1-*.whl
 ```
 
 ```python
 import json, chanlun_rs
 
-chanlun_rs.version()   # 'v4.0.0'
+chanlun_rs.version()   # 'v4.0.1'
 r = json.loads(chanlun_rs.analyze_csv_json("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 r["merged_bars"], r["fx_count"], len(r["bis"]), len(r["zss"]), len(r["bsp"])   # 77 34 10 2 2
 ```
@@ -143,16 +143,16 @@ print(summarize("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 npm install @chanlun/engine        # 发布到 npm 后：主包 + 当前平台子包（optionalDependencies，6 平台预编译）
 ```
 
-> **发布状态**：v4.0.0 的主包与 6 个平台子包已由 CI 打好 tgz（见 Release 附件），**尚未发布到 npm 公共源**。在仓库 Secrets 配置 `NPM_TOKEN` 后推送 `v*` tag，`pack-npm` job 会先发布 6 个子包、再发布主包；也可用 Release 附件本地安装：
+> **发布状态**：v4.0.1 的主包与 6 个平台子包已由 CI 打好 tgz（见 Release 附件），**尚未发布到 npm 公共源**。在仓库 Secrets 配置 `NPM_TOKEN` 后推送 `v*` tag，`pack-npm` job 会先发布 6 个子包、再发布主包；也可用 Release 附件本地安装：
 >
 > ```bash
-> npm install ./chanlun-engine-4.0.0.tgz ./chanlun-engine-<abi>-4.0.0.tgz   # 或分别解压到 node_modules/@chanlun/{engine,engine-<abi>}
+> npm install ./chanlun-engine-4.0.1.tgz ./chanlun-engine-<abi>-4.0.1.tgz   # 或分别解压到 node_modules/@chanlun/{engine,engine-<abi>}
 > ```
 
 ```ts
 import { analyze, analyzeCsv, parseCsvFile, version, type Analysis, type Kline } from '@chanlun/engine';
 
-version();                                          // 'v4.0.0'
+version();                                          // 'v4.0.1'
 const klines: Kline[] = parseCsvFile('examples/cxkj_daily.csv');
 const a: Analysis = analyze(klines, '长鑫科技(688825) 日线');   // 或 analyzeCsv(path, label)
 a.bis[0].metrics.area; a.zss[0].zg; a.segs[0].basis; a.trend.kind; a.bsp[0].stop_price; a.bsp[0].status;
@@ -237,7 +237,7 @@ node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/b
 
 ---
 
-## 四、算法口径（v4.0.0 · 以《教你炒股票》108 课原文为依据）
+## 四、算法口径（v4.0.0 口径 / 引擎 v4.0.1 · 以《教你炒股票》108 课原文为依据）
 
 完整课号引用与原文摘录见 [`docs/chan_original_basis.md`](./docs/chan_original_basis.md)。
 
@@ -261,7 +261,7 @@ node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/b
 
 ---
 
-## 五、样本结果（长鑫科技 688825，2026-12-18 快照，引擎 v4.0.0）
+## 五、样本结果（长鑫科技 688825，2026-12-18 快照，引擎 v4.0.1）
 
 | 周期 | 原始/合并 K 线 | 分型 | 笔 | 中枢 | 线段 | 走势类型 | 买卖点 | 末段背驰 |
 |---|---|---|---|---|---|---|---|---|
@@ -341,6 +341,7 @@ v4.0.0 起**口径以缠论原文为唯一依据**，下列开源仓库仅用于
 
 | 版本 | 变更 |
 |---|---|
+| **v4.0.1** | **修正线段划分两处原文实现偏差**（第 65/71 课）：① 起点三笔无重叠（数据起点落在原线段中途）改为后移起点继续寻找，不再截断或输出不足三笔的 `tail`；② 特征序列首对元素包含时按「特征元素方向与线段方向相反」（第 71 课）取初始合并方向（向上段向下合并、向下段向上合并），并同步用于第二种情况的第二特征序列。黄金样本（长鑫科技）输出不变，贵州茅台 30 分钟线段由 1 段伪 `tail` 修正为 3 段（2 段 `fx` 已确认 + 1 段 `fx_gap` 待确认）；新增原文规则单测 |
 | **v4.0.0** | **口径回归缠论原文**（《教你炒股票》108 课，逐条见 `docs/chan_original_basis.md`）：**移除**无原文依据字段 `metrics.rsi/vol/vol_avg`、`bsp.checks/mfe_pct/bars_after`、`Analysis.rsi/signal_stats`、WASM `rsi_series`；**重做线段**（第 65/67/71/78 课：三笔须重叠、特征序列双向包含处理、第二种情况缺口须反向特征序列分型确认、待确认/不成立/尾部 `tail`）；**重做走势类型**（第 17/18/20 课：仅 1 中枢盘整、≥2 依次同向且互不重叠为趋势、其余 `consolidation`）；**失效位与状态由原文定义推出**（一类=信号极值、二类=一类极值、三类=ZG/ZD）；新增原文规则单测 |
 | **v3.2.0** | 结构补全（参考开源库，已被 v4.0.0 部分移除/重做）：`segs[]`、`trend`、`metrics.rsi/vol/vol_avg`、`bsp.checks/stop_price/status/invalidated_dt/mfe_pct/bars_after`、`rsi`、`signal_stats`、WASM `rsi_series` |
 | **v3.1.0** | **三端同源 + 站点迁移 WASM + npm 多平台**：新增 `crates/chanlun-wasm`（wasm-bindgen，`--target web`）与 `scripts/build-wasm.sh`，在线站点 `chanlun-studio` 由内置 JS 引擎切换为 Rust/WASM 实时计算；npm 包更名为 `@chanlun/engine` 并拆分 6 个平台子包（`@chanlun/engine-<abi>`，`napi` CLI 构建 + `scripts/pack-npm.mjs` 打包 + CI 矩阵）；`chanlun-core` 算法不变，与 v3.0.0 逐字段一致 |
@@ -351,7 +352,7 @@ v4.0.0 起**口径以缠论原文为唯一依据**，下列开源仓库仅用于
 
 v2.1 及更早的 Python（`chan_engine.py` 纯 Python 版）与 JavaScript（`chan.js`）实现已从主分支移除，可在 git 历史 / tag `v2.1.0` 查看。详见 [CHANGELOG.md](./CHANGELOG.md)。
 
-**平台与发布说明**：`@chanlun/engine` 的 6 个平台子包（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）由 CI 矩阵构建，随 Release v4.0.0 以 tgz 提供；配置 `NPM_TOKEN` 后由 CI 自动发布到 npm（先子包后主包）。WASM 产物与平台无关，浏览器与 Node 22 通用（`chanlun-wasm-4.0.0.tar.gz`）；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
+**平台与发布说明**：`@chanlun/engine` 的 6 个平台子包（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）由 CI 矩阵构建，随 Release v4.0.1 以 tgz 提供；配置 `NPM_TOKEN` 后由 CI 自动发布到 npm（先子包后主包）。WASM 产物与平台无关，浏览器与 Node 22 通用（`chanlun-wasm-4.0.1.tar.gz`）；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
 
 ---
 
