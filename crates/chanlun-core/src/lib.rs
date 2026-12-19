@@ -41,7 +41,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const ENGINE_VERSION: &str = "v4.1.0";
+pub const ENGINE_VERSION: &str = "v4.2.0";
 
 /* ============================ 参数与输入 ============================ */
 
@@ -220,6 +220,10 @@ pub struct LastDiv {
     pub cur_peak: f64,
     pub area_ratio: f64,
     pub peak_ratio: f64,
+    /// 前段是否有有效同向 MACD 柱面积/柱峰可供比较；false 时 area_ratio/peak_ratio 为占位值 0，
+    /// 不应据此判断背驰力度（第 24 课：柱面积比较以「有柱可比」为前提）。
+    #[serde(default = "default_comparable")]
+    pub comparable: bool,
     pub divergence: bool,
 }
 
@@ -243,6 +247,9 @@ pub struct Div {
     pub prev: Seg,
     pub area_ratio: f64,
     pub peak_ratio: f64,
+    /// 同 LastDiv.comparable：前段无有效柱面积/柱峰时为 false，比值不可用于背驰判断。
+    #[serde(default = "default_comparable")]
+    pub comparable: bool,
     pub new_extreme: bool,
     pub divergent: bool,
 }
@@ -338,6 +345,24 @@ fn nz(x: f64) -> f64 {
         1e-9
     } else {
         x
+    }
+}
+
+/// 反序列化旧版 analysis JSON 时 `comparable` 字段缺省：旧版只有有效柱面积才输出比值，
+/// 故默认按「可比」处理，保持向后兼容。
+#[inline]
+fn default_comparable() -> bool {
+    true
+}
+
+/// 背驰对照比值：分母为 0（该笔区间无同向 MACD 柱）时返回 None，表示不可比。
+/// 不能沿用 `nz(0)=1e-9`，否则 cur.area=50、prev.area=0 会得出 5e10 级荒谬比值。
+#[inline]
+fn div_ratio(num: f64, den: f64) -> Option<f64> {
+    if den > 0.0 {
+        Some(num / den)
+    } else {
+        None
     }
 }
 
@@ -1005,10 +1030,14 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
                 let p_peak = p.metrics.peak;
                 let p_has_1b = has_1b[pi];
                 if p_dir == "down" && low < p_low - 1e-9 {
-                    let area_ratio = area / nz(p_area);
-                    let peak_ratio = peak / nz(p_peak);
-                    let divergent = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
-                        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
+                    // 第 24 课：两段均无有效同向 MACD 柱时不可比（0/1e-9=0 会误报背驰一买）。
+                    let area_ratio = div_ratio(area, p_area);
+                    let peak_ratio = div_ratio(peak, p_peak);
+                    let comparable = area_ratio.is_some() && peak_ratio.is_some();
+                    let (ar, pr) = (area_ratio.unwrap_or(0.0), peak_ratio.unwrap_or(0.0));
+                    let divergent = comparable
+                        && ((pr <= params.divergence_rate && ar <= 1.0)
+                            || (ar <= params.divergence_rate && pr <= 1.0));
                     if divergent {
                         events.push((
                             i,
@@ -1019,8 +1048,8 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
                                 "创新低 {} < {}；柱峰比 {:.2}、面积比 {:.2}",
                                 fmt_num(low),
                                 fmt_num(p_low),
-                                peak_ratio,
-                                area_ratio
+                                pr,
+                                ar
                             ),
                             "1B",
                             None,
@@ -1068,10 +1097,14 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
                 let p_peak = p.metrics.peak;
                 let p_has_1s = has_1s[pi];
                 if p_dir == "up" && high > p_high + 1e-9 {
-                    let area_ratio = area / nz(p_area);
-                    let peak_ratio = peak / nz(p_peak);
-                    let divergent = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
-                        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
+                    // 对称：两段均无有效同向 MACD 柱时不得误报顶背驰一卖。
+                    let area_ratio = div_ratio(area, p_area);
+                    let peak_ratio = div_ratio(peak, p_peak);
+                    let comparable = area_ratio.is_some() && peak_ratio.is_some();
+                    let (ar, pr) = (area_ratio.unwrap_or(0.0), peak_ratio.unwrap_or(0.0));
+                    let divergent = comparable
+                        && ((pr <= params.divergence_rate && ar <= 1.0)
+                            || (ar <= params.divergence_rate && pr <= 1.0));
                     if divergent {
                         events.push((
                             i,
@@ -1082,8 +1115,8 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
                                 "创新高 {} > {}；柱峰比 {:.2}、面积比 {:.2}",
                                 fmt_num(high),
                                 fmt_num(p_high),
-                                peak_ratio,
-                                area_ratio
+                                pr,
+                                ar
                             ),
                             "1S",
                             None,
@@ -1186,23 +1219,23 @@ fn find_last_divergence(bis: &[Bi], params: &Params) -> Option<LastDiv> {
     if down.len() < 2 {
         return None;
     }
-    let mut cur_idx = down.len() - 1;
-    for i in (1..down.len()).rev() {
-        if down[..i].iter().all(|d| down[i].low <= d.low) {
-            cur_idx = i;
-            break;
-        }
-    }
-    let cur = down[cur_idx];
-    let prev = down[cur_idx.saturating_sub(1)];
-    let area_ratio = cur.metrics.area / nz(prev.metrics.area);
-    let peak_ratio = cur.metrics.peak / nz(prev.metrics.peak);
+    // 字段语义是「末段下跌笔 vs 前一跌笔」（见 chan_rules.md / README）。
+    // 原实现向前搜索「相对所有更早跌笔创新低」的那一笔，会在价格远离历史低点后
+    // 停滞在陈旧低点（实测 09618HK 日线 last_div 指向 03-04 而非最近 11-23），
+    // 既无法反映当前正在形成的底背驰，也与字段语义不符。固定取最近两跌笔。
+    let cur = down[down.len() - 1];
+    let prev = down[down.len() - 2];
+    let area_ratio = div_ratio(cur.metrics.area, prev.metrics.area);
+    let peak_ratio = div_ratio(cur.metrics.peak, prev.metrics.peak);
+    // 第 24 课：柱面积比较以「前段有同向 MACD 柱可比」为前提；0 分母不可比。
+    let comparable = area_ratio.is_some() && peak_ratio.is_some();
+    let (ar, pr) = (area_ratio.unwrap_or(0.0), peak_ratio.unwrap_or(0.0));
     // 第 37 课：a+A+b+B+c 为下跌时 c 必须创新低，否则最多只能按盘整背驰处理。
     // 因此「趋势背驰」以创新低为前置条件，盘整背驰不置位 divergence。
     let new_extreme = cur.low < prev.low - 1e-9;
-    let weaker = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
-        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
-    let divergence = new_extreme && weaker;
+    let weaker = (pr <= params.divergence_rate && ar <= 1.0)
+        || (ar <= params.divergence_rate && pr <= 1.0);
+    let divergence = comparable && new_extreme && weaker;
     Some(LastDiv {
         prev_dt: prev.end.dt.clone(),
         cur_dt: cur.end.dt.clone(),
@@ -1212,8 +1245,9 @@ fn find_last_divergence(bis: &[Bi], params: &Params) -> Option<LastDiv> {
         cur_area: cur.metrics.area,
         prev_peak: prev.metrics.peak,
         cur_peak: cur.metrics.peak,
-        area_ratio: round_to(area_ratio, 2),
-        peak_ratio: round_to(peak_ratio, 2),
+        area_ratio: round_to(ar, 2),
+        peak_ratio: round_to(pr, 2),
+        comparable,
         divergence,
     })
 }
@@ -1261,23 +1295,27 @@ fn build_div(bis: &[Bi], hist: &[f64], params: &Params) -> Option<Div> {
     let prev = bis[..bis.len() - 1].iter().rev().find(|b| b.dir == last.dir)?;
     let cur_seg = seg_of(last, hist);
     let prev_seg = seg_of(prev, hist);
-    let area_ratio = last.metrics.area / nz(prev.metrics.area);
-    let peak_ratio = last.metrics.peak / nz(prev.metrics.peak);
+    let area_ratio = div_ratio(last.metrics.area, prev.metrics.area);
+    let peak_ratio = div_ratio(last.metrics.peak, prev.metrics.peak);
+    // 第 24 课：前段无有效同向 MACD 柱时不可比，比值置 0 且不参与背驰判断。
+    let comparable = area_ratio.is_some() && peak_ratio.is_some();
+    let (ar, pr) = (area_ratio.unwrap_or(0.0), peak_ratio.unwrap_or(0.0));
     let new_extreme = if last.dir == "down" {
         last.low < prev.low - 1e-9
     } else {
         last.high > prev.high + 1e-9
     };
     // 第 37 课：创新高/新低是趋势背驰的必要条件；未创新极值只能按盘整背驰观察。
-    let weaker = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
-        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
-    let divergent = new_extreme && weaker;
+    let weaker = (pr <= params.divergence_rate && ar <= 1.0)
+        || (ar <= params.divergence_rate && pr <= 1.0);
+    let divergent = comparable && new_extreme && weaker;
     Some(Div {
         dir: last.dir.clone(),
         cur: cur_seg,
         prev: prev_seg,
-        area_ratio: round_to(area_ratio, 2),
-        peak_ratio: round_to(peak_ratio, 2),
+        area_ratio: round_to(ar, 2),
+        peak_ratio: round_to(pr, 2),
+        comparable,
         new_extreme,
         divergent,
     })
@@ -1478,9 +1516,10 @@ pub fn summary_text(r: &Analysis) -> String {
         s.push_str(&format!("  前跌笔 {} 低点={} 面积={} 柱峰={}\n", d.prev_dt, d.prev_low, d.prev_area, d.prev_peak));
         s.push_str(&format!("  末跌笔 {} 低点={} 面积={} 柱峰={}\n", d.cur_dt, d.cur_low, d.cur_area, d.cur_peak));
         s.push_str(&format!(
-            "  → 柱峰比 {}  面积比 {}  {}\n",
+            "  → 柱峰比 {}  面积比 {}  可比={}  {}\n",
             d.peak_ratio,
             d.area_ratio,
+            if d.comparable { "是" } else { "否（前段无有效柱面积）" },
             if d.divergence { "【底背驰成立】" } else { "底背驰不成立" }
         ));
     }
@@ -1495,9 +1534,10 @@ pub fn summary_text(r: &Analysis) -> String {
             d.prev.start, d.prev.end, d.prev.green, d.prev.red, d.prev.min, d.prev.max
         ));
         s.push_str(&format!(
-            "  → 柱峰比 {}  面积比 {}  创新极值={}  双指标背驰={}\n",
+            "  → 柱峰比 {}  面积比 {}  可比={}  创新极值={}  双指标背驰={}\n",
             d.peak_ratio,
             d.area_ratio,
+            if d.comparable { "是" } else { "否（前段无有效柱面积）" },
             if d.new_extreme { "是" } else { "否" },
             if d.divergent { "成立" } else { "不成立" }
         ));
@@ -1690,6 +1730,108 @@ mod tests {
         assert!(d.divergence, "创新低且力度萎缩应判定趋势背驰，实际 divergence={}", d.divergence);
         let dv = build_div(&bis, &[], &params).unwrap();
         assert!(dv.new_extreme && dv.divergent, "创新低且力度萎缩应判定趋势背驰");
+    }
+
+    #[test]
+    fn last_div_uses_latest_down_bi() {
+        // 实测 09618HK 日线：最近跌笔是 11-23 的 95.25，但 last_div 却指向 03-04 的历史新低。
+        // 原实现向前搜索「相对所有更早跌笔创新低」的那一笔，导致 last_div 停滞在陈旧历史低点，
+        // 与字段语义「最近下跌笔 vs 前一跌笔」不符，也无法反映当前正在形成的底背驰。
+        // 修复：last_div 必须固定对照最近跌笔与其前一同向跌笔。
+        let bis = vec![
+            probe_bi(0, "down", 100.0, 60.0, 100.0, 10.0),
+            probe_bi(1, "up", 110.0, 60.0, 20.0, 2.0),
+            probe_bi(2, "down", 110.0, 50.0, 30.0, 3.0), // 全局最低 50
+            probe_bi(3, "up", 120.0, 50.0, 20.0, 2.0),
+            probe_bi(4, "down", 120.0, 90.0, 20.0, 2.0),
+            probe_bi(5, "up", 130.0, 90.0, 20.0, 2.0),
+            probe_bi(6, "down", 130.0, 85.0, 20.0, 2.0), // 最近跌笔 85，未破 50
+        ];
+        let d = find_last_divergence(&bis, &Params::default()).unwrap();
+        assert_eq!(d.cur_dt, "d6b", "last_div 必须对照最近跌笔，实际 {}", d.cur_dt);
+        assert_eq!(d.prev_dt, "d4b", "前一跌笔应为上一同向笔，实际 {}", d.prev_dt);
+    }
+
+    #[test]
+    fn last_div_zero_prev_area_is_not_divergent() {
+        // 前跌笔无同向 MACD 柱（area=peak=0）时，nz(0)=1e-9 会产生 1e10 级荒谬比值。
+        // 该情形不可比：不得输出巨大比值，也不得误判背驰。
+        let bis = vec![
+            probe_bi(0, "down", 100.0, 90.0, 0.0, 0.0),
+            probe_bi(1, "up", 110.0, 90.0, 10.0, 1.0),
+            probe_bi(2, "down", 110.0, 85.0, 50.0, 5.0),
+        ];
+        let d = find_last_divergence(&bis, &Params::default()).unwrap();
+        assert!(!d.comparable, "前段无有效柱面积，应标记不可比");
+        assert!(!d.divergence, "不可比时不应判为背驰");
+        assert!(d.area_ratio < 1e6, "不可比时面积比不应为巨大数，实际 {}", d.area_ratio);
+    }
+
+    #[test]
+    fn last_div_both_zero_area_is_not_divergent() {
+        // 两段均无同向 MACD 柱时，0/1e-9 = 0 会被 weaker 判为「极度萎缩」，
+        // 若再叠加创新低就会误报底背驰 —— 必须显式否决。
+        let bis = vec![
+            probe_bi(0, "down", 100.0, 90.0, 0.0, 0.0),
+            probe_bi(1, "up", 110.0, 90.0, 10.0, 1.0),
+            probe_bi(2, "down", 110.0, 85.0, 0.0, 0.0),
+        ];
+        let d = find_last_divergence(&bis, &Params::default()).unwrap();
+        assert!(!d.comparable, "两段均无有效柱面积，应标记不可比");
+        assert!(!d.divergence, "两段均无有效柱面积时不得误判底背驰");
+    }
+
+    #[test]
+    fn bsp_1b_requires_comparable_area() {
+        // 一买同样依赖柱面积比；两段均无同向 MACD 柱时 0/1e-9=0 会被 weaker 判为「极度萎缩」，
+        // 叠加创新低就误报底背驰一买。第 24 课柱面积比较以「有柱可比」为前提，必须否决。
+        let mut bis = vec![
+            probe_bi(0, "down", 100.0, 90.0, 0.0, 0.0),
+            probe_bi(1, "up", 101.0, 90.0, 10.0, 1.0),
+            probe_bi(2, "down", 101.0, 85.0, 0.0, 0.0),
+        ];
+        let klines: Vec<Kline> = (0..10)
+            .map(|i| Kline { date: format!("d{}", i), open: 100.0, high: 101.0, low: 85.0, close: 100.0, volume: 0.0 })
+            .collect();
+        let bsp = detect_bsp(&mut bis, &[], &Params::default(), &klines);
+        assert!(
+            !bsp.iter().any(|p| p.kind == "1" && p.dir == "buy"),
+            "前段无有效 MACD 柱时不得误报一买，实际 {:?}",
+            bsp.iter().map(|p| &p.label).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn bsp_1s_requires_comparable_area() {
+        // 对称：一卖两段均无有效红柱面积时不得误报顶背驰一卖。
+        let mut bis = vec![
+            probe_bi(0, "up", 100.0, 90.0, 0.0, 0.0),
+            probe_bi(1, "down", 99.0, 90.0, 10.0, 1.0),
+            probe_bi(2, "up", 105.0, 99.0, 0.0, 0.0),
+        ];
+        let klines: Vec<Kline> = (0..10)
+            .map(|i| Kline { date: format!("d{}", i), open: 100.0, high: 105.0, low: 90.0, close: 100.0, volume: 0.0 })
+            .collect();
+        let bsp = detect_bsp(&mut bis, &[], &Params::default(), &klines);
+        assert!(
+            !bsp.iter().any(|p| p.kind == "1" && p.dir == "sell"),
+            "前段无有效 MACD 柱时不得误报一卖，实际 {:?}",
+            bsp.iter().map(|p| &p.label).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn div_zero_prev_area_is_not_divergent() {
+        // build_div 同样存在 0 分母问题，需与 last_div 一致处理。
+        let bis = vec![
+            probe_bi(0, "down", 100.0, 90.0, 0.0, 0.0),
+            probe_bi(1, "up", 110.0, 90.0, 10.0, 1.0),
+            probe_bi(2, "down", 110.0, 85.0, 20.0, 2.0),
+        ];
+        let dv = build_div(&bis, &[], &Params::default()).unwrap();
+        assert!(!dv.comparable, "前段无有效柱面积，应标记不可比");
+        assert!(!dv.divergent, "不可比时不应判为背驰");
+        assert!(dv.area_ratio < 1e6, "不可比时面积比不应为巨大数，实际 {}", dv.area_ratio);
     }
 
     #[test]

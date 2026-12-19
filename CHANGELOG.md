@@ -4,6 +4,18 @@
 
 ## [Unreleased] — 2026-12-19
 
+## [v4.2.0] — 2026-12-19
+
+**按原文继续审查并修复背驰对照语义与零柱面积误报两处缺陷。** 新增 `comparable` 字段（输出 schema 变化）；`last_div` 固定对照末段跌笔。黄金样本重生成（新增字段；30 分钟 `last_div` 指向末段跌笔），走势类型、中枢数量、买卖点标签不变。
+
+### 引擎修复（v4.2.0）
+- **`last_div` 固定对照末段下跌笔**：原实现向前搜索「相对所有更早跌笔创新低」的那一笔，价格远离历史低点后会停滞在陈旧历史低点（实测 09618HK 日线指向 03-04 而非最近 11-23），既无法反映正在形成的底背驰也与字段语义不符。现固定取最近两跌笔。
+- **`comparable` 字段（背驰比值可比性）**：前段无有效同向 MACD 柱（area/peak 为 0）时，原 `nz(0)=1e-9` 会产生 1e10 级荒谬比值，或两段皆 0 时误报背驰。现 `LastDiv` 与 `Div` 新增 `comparable`：不可比时比值占位 0，`divergence`/`divergent` 强制为 false。
+- **`detect_bsp` 一类买卖点同样修复**：两段均无有效同向 MACD 柱时，原实现 `0/1e-9=0` 会被判为「极度萎缩」而误报一买/一卖。现用同一 `div_ratio` 守卫，不可比时不生成一类买卖点。
+- 新增回归测试：`last_div_uses_latest_down_bi`、`last_div_zero_prev_area_is_not_divergent`、`last_div_both_zero_area_is_not_divergent`、`div_zero_prev_area_is_not_divergent`、`bsp_1b_requires_comparable_area`、`bsp_1s_requires_comparable_area`。
+- 黄金样本重生成（新增 `comparable` 字段；30 分钟样本 `last_div` 按新语义指向末段跌笔，日线样本末段跌笔本就是历史新低故数值不变）。
+- 类型同步：`packages/chanlun-node/index.d.ts`、`tests/ts/types_check.ts`、`chan_rules.md`、`docs/chan_original_basis.md`、`summary_text` 文案。
+
 **Skill 研报升级为四级别联立（5 分钟 / 30 分钟 / 日线 / 周线），新增短线 / 中线 / 长线趋势分析与条件化推演。** 本轮未再改动报告链路；引擎另见 `v4.1.0` 条目。
 
 ## [v4.1.0] — 2026-12-19

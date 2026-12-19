@@ -92,14 +92,16 @@ const lastDiv: LastDiv | null = a.last_div;
 if (lastDiv) {
   const divOk: boolean = lastDiv.divergence;
   const ratio: number = lastDiv.area_ratio;
-  void divOk; void ratio;
+  const comparable: boolean = lastDiv.comparable;
+  void divOk; void ratio; void comparable;
 }
 
 const div: Div | null = a.div;
 if (div) {
   const curBars: number = div.cur.bars;
   const prevMax: number = div.prev.max;
-  void curBars; void prevMax;
+  const divComparable: boolean = div.comparable;
+  void curBars; void prevMax; void divComparable;
 }
 
 const macd: MacdOut = a.macd;

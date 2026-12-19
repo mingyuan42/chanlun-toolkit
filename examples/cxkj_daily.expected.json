@@ -1,5 +1,5 @@
 {
-  "engine_version": "v4.1.0",
+  "engine_version": "v4.2.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -375,6 +375,7 @@
     "cur_peak": 0.547,
     "area_ratio": 0.07,
     "peak_ratio": 0.2,
+    "comparable": true,
     "divergence": true
   },
   "macd": {
@@ -415,6 +416,7 @@
     },
     "area_ratio": 11.63,
     "peak_ratio": 3.19,
+    "comparable": true,
     "new_extreme": false,
     "divergent": false
   }

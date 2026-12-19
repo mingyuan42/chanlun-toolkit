@@ -166,6 +166,8 @@ export interface LastDiv {
   cur_peak: number;
   area_ratio: number;
   peak_ratio: number;
+  /** 前段是否有有效同向 MACD 柱可比；false 时比值为占位值 0，不可用于判断背驰 */
+  comparable: boolean;
   divergence: boolean;
 }
 
@@ -189,6 +191,8 @@ export interface Div {
   prev: Seg;
   area_ratio: number;
   peak_ratio: number;
+  /** 同 LastDiv.comparable：前段无有效柱面积/柱峰时为 false */
+  comparable: boolean;
   new_extreme: boolean;
   divergent: boolean;
 }

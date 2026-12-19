@@ -1,5 +1,5 @@
 {
-  "engine_version": "v4.1.0",
+  "engine_version": "v4.2.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -831,16 +831,17 @@
     }
   ],
   "last_div": {
-    "prev_dt": "2026-11-23 11:00",
-    "cur_dt": "2026-11-26 14:30",
-    "prev_low": 33.61,
-    "cur_low": 32.17,
-    "prev_area": 1.7,
-    "cur_area": 4.19,
-    "prev_peak": 0.403,
-    "cur_peak": 0.434,
-    "area_ratio": 2.46,
-    "peak_ratio": 1.08,
+    "prev_dt": "2026-12-14 10:00",
+    "cur_dt": "2026-12-17 15:00",
+    "prev_low": 39.63,
+    "cur_low": 40.32,
+    "prev_area": 2.93,
+    "cur_area": 0.0,
+    "prev_peak": 0.513,
+    "cur_peak": 0.0,
+    "area_ratio": 0.0,
+    "peak_ratio": 0.0,
+    "comparable": true,
     "divergence": false
   },
   "macd": {
@@ -881,6 +882,7 @@
     },
     "area_ratio": 3.92,
     "peak_ratio": 5.11,
+    "comparable": true,
     "new_extreme": true,
     "divergent": false
   }

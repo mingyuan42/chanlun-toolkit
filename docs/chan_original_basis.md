@@ -1,6 +1,6 @@
 # 缠论原文口径对照（逐条溯源）
 
-本引擎（`chanlun-core` v4.1.0，口径 v4.0.0）的所有规则均以缠中说禅《教你炒股票》108 课原文（下称「原文」）为依据：
+本引擎（`chanlun-core` v4.2.0，口径 v4.0.0）的所有规则均以缠中说禅《教你炒股票》108 课原文（下称「原文」）为依据：
 要么直接取自原文定义/定理，要么是在原文定义上做出的、可复核的离散化或笔级别近似。**原文未使用的指标
 （例如 RSI、成交量指标、信号后收益统计）一律不进入引擎**；此前 v3.2.0 引入的此类字段已在 v4.0.0 移除。
 
@@ -59,8 +59,11 @@
 - 引擎：
   - `metrics{amp, bars, area, peak}`：同向 MACD 柱面积（原文口径）、柱峰极值（面积比较的辅助离散量）、幅度、跨度；
   - 一/二类背驰判断：相对前一同向笔（笔级别近似原文 A、C 两段），**创新极值 + 面积/柱峰比萎缩**；
+  - `last_div` 固定对照**末段下跌笔与其前一跌笔**（字段语义，见 `chan_rules.md`），不向前搜索历史新低，否则价格远离历史低点后会停滞在陈旧低点、无法反映当前正在形成的底背驰（`last_div_uses_latest_down_bi` 锁定）；
   - `LastDiv.divergence` / `Div.divergent` 表示**趋势背驰**：第 37 课要求下跌段 c 创新低（上涨段创新高）作为必要条件，否则最多只能按盘整背驰处理，不置位这两个字段；柱峰/面积比仍照常输出，供盘整背驰观察。
     - 已由回归测试 `divergence_37_requires_new_extreme`（及其上涨对称、正向对照用例）锁定；
+  - `comparable` 字段：第 24 课柱面积比较以「前段有同向 MACD 柱可比」为前提。前段 `area`/`peak` 为 0 时比值不可比（原 `nz(0)=1e-9` 会产生 1e10 级荒谬比值，或两段皆 0 时误报背驰），置 `comparable=false`、比值占位 0，且 `divergence`/`divergent` 强制为 false（`last_div_zero_prev_area_is_not_divergent`、`last_div_both_zero_area_is_not_divergent`、`div_zero_prev_area_is_not_divergent` 锁定）；
+  - `detect_bsp` 一/二类买卖点同受该守卫约束：两段均无有效同向 MACD 柱时不生成一类买卖点（`bsp_1b_requires_comparable_area` / `bsp_1s_requires_comparable_area` 锁定）；
   - 参数 `divergence_rate=0.9` 是「明显小于」（原文定性表述）的工程阈值，`max_bs2_rate=0.9999` 表示二类回抽幅度不超过前一笔，均为可调参数而非原文数值；`divergence_rate` 在 `find_last_divergence` / `build_div` / `detect_bsp` 三处统一取自 `Params`，不硬编码。
 - **原文以 MACD 辅助，未使用 RSI、成交量等指标**；v4.0.0 已移除 `metrics.rsi/vol/vol_avg`、`checks` 多指标确认。
 
