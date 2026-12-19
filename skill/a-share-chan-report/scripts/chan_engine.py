@@ -9,7 +9,7 @@
     summarize(path, label)     -> str      人类可读摘要
     CLI: python3 chan_engine.py <csv> [--label 名称] [--json out.json]
 
-口径（v4.0.0；v4.0.1 修正线段划分，全部以《教你炒股票》108 课原文为依据或由原文推出，逐条见 docs/chan_original_basis.md）：
+口径（v4.0.0；v4.0.1 修正线段划分、v4.1.0 修正严格笔与趋势背驰，全部以《教你炒股票》108 课原文为依据或由原文推出，逐条见 docs/chan_original_basis.md）：
   1. K线包含处理（第62/65课）：方向由「前两根非包含K线」决定，端点取原始K线真实极值；
   2. 分型（第62课）/ 严格笔（第62/65/77课）：端点原始K线间隔 ≥4（含端点共 5 根）、
      顶底交替、顶高于底、同向更极端则延伸端点；
@@ -32,7 +32,7 @@
 
 依赖：`chanlun_rs` 原生扩展。安装方式（二选一）：
   pip install ./crates/chanlun-py          # 从仓库源码构建（需 Rust 工具链）
-  pip install chanlun_rs-4.0.1-*.whl       # Release 附件中的预编译 wheel
+  pip install chanlun_rs-4.1.0-*.whl       # Release 附件中的预编译 wheel
 """
 import argparse
 import json

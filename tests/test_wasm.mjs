@@ -62,7 +62,7 @@ function readCsv(file) {
 }
 
 console.log(`chanlun-wasm ${engine_version()} (node ${process.version})`);
-check(engine_version() === 'v4.0.1', '版本号 v4.0.1', engine_version());
+check(engine_version() === 'v4.1.0', '版本号 v4.1.0', engine_version());
 
 const cases = [
   ['examples/cxkj_daily.csv', '长鑫科技(688825) 日线', 'examples/cxkj_daily.expected.json'],

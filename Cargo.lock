@@ -37,7 +37,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "chanlun-core"
-version = "4.0.1"
+version = "4.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "chanlun-node"
-version = "4.0.1"
+version = "4.1.0"
 dependencies = [
  "chanlun-core",
  "napi",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "chanlun-py"
-version = "4.0.1"
+version = "4.1.0"
 dependencies = [
  "chanlun-core",
  "pyo3",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "chanlun-wasm"
-version = "4.0.1"
+version = "4.1.0"
 dependencies = [
  "chanlun-core",
  "serde_json",

@@ -2,7 +2,7 @@
 //!
 //! 单一实现，供 Python（PyO3）、TypeScript/Node（napi-rs）与 WebAssembly（wasm-bindgen）三种接口复用。
 //!
-//! ## 算法口径（v4.0.0 口径；v4.0.1 修正线段划分两处原文实现偏差 · 以《教你炒股票 108 课》原文为依据）
+//! ## 算法口径（v4.0.0 口径；v4.0.1 修正线段划分、v4.1.0 修正严格笔间隔与趋势背驰创新极值约束 · 以《教你炒股票 108 课》原文为依据）
 //!
 //! 所有规则均直接取自缠中说禅原文，或在原文定义上做明确的离散化/笔级别近似（逐条见
 //! `docs/chan_original_basis.md`）：
@@ -41,7 +41,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const ENGINE_VERSION: &str = "v4.0.1";
+pub const ENGINE_VERSION: &str = "v4.1.0";
 
 /* ============================ 参数与输入 ============================ */
 
@@ -456,7 +456,10 @@ fn build_bi(mk: &[Merged], fx: &[Fx], dts: &[String], params: &Params) -> Vec<Bi
             }
             continue;
         }
-        let sep = (f.raw_index as i64 - last.raw_index as i64).unsigned_abs() as usize;
+        // 第 62 课：先做包含处理得到无包含关系的标准 K 线，再在其上定义分型与笔；
+        // 第 77 课：顶底之间至少一根 K 线不属于顶分型与底分型。
+        // 因此间隔必须按合并后 K 线索引（k_idx）度量；原始 K 线索引会因包含压缩而高估间隔。
+        let sep = (f.k_idx as i64 - last.k_idx as i64).unsigned_abs() as usize;
         let price_ok = if f.kind == "top" { f.price > last.price } else { f.price < last.price };
         if sep >= min_gap && price_ok {
             seq.push(f);
@@ -1178,7 +1181,7 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
 
 /* ============================ 7. 背驰对照 ============================ */
 
-fn find_last_divergence(bis: &[Bi]) -> Option<LastDiv> {
+fn find_last_divergence(bis: &[Bi], params: &Params) -> Option<LastDiv> {
     let down: Vec<&Bi> = bis.iter().filter(|b| b.dir == "down").collect();
     if down.len() < 2 {
         return None;
@@ -1194,8 +1197,12 @@ fn find_last_divergence(bis: &[Bi]) -> Option<LastDiv> {
     let prev = down[cur_idx.saturating_sub(1)];
     let area_ratio = cur.metrics.area / nz(prev.metrics.area);
     let peak_ratio = cur.metrics.peak / nz(prev.metrics.peak);
-    let divergence = (cur.low <= prev.low && peak_ratio <= 0.9 && area_ratio <= 1.0)
-        || (area_ratio <= 0.9 && peak_ratio <= 1.0);
+    // 第 37 课：a+A+b+B+c 为下跌时 c 必须创新低，否则最多只能按盘整背驰处理。
+    // 因此「趋势背驰」以创新低为前置条件，盘整背驰不置位 divergence。
+    let new_extreme = cur.low < prev.low - 1e-9;
+    let weaker = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
+        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
+    let divergence = new_extreme && weaker;
     Some(LastDiv {
         prev_dt: prev.end.dt.clone(),
         cur_dt: cur.end.dt.clone(),
@@ -1246,7 +1253,7 @@ fn seg_of(b: &Bi, hist: &[f64]) -> Seg {
     }
 }
 
-fn build_div(bis: &[Bi], hist: &[f64]) -> Option<Div> {
+fn build_div(bis: &[Bi], hist: &[f64], params: &Params) -> Option<Div> {
     if bis.len() < 3 {
         return None;
     }
@@ -1256,12 +1263,15 @@ fn build_div(bis: &[Bi], hist: &[f64]) -> Option<Div> {
     let prev_seg = seg_of(prev, hist);
     let area_ratio = last.metrics.area / nz(prev.metrics.area);
     let peak_ratio = last.metrics.peak / nz(prev.metrics.peak);
-    let divergent = (peak_ratio <= 0.9 && area_ratio <= 1.0) || (area_ratio <= 0.9 && peak_ratio <= 1.0);
     let new_extreme = if last.dir == "down" {
         last.low < prev.low - 1e-9
     } else {
         last.high > prev.high + 1e-9
     };
+    // 第 37 课：创新高/新低是趋势背驰的必要条件；未创新极值只能按盘整背驰观察。
+    let weaker = (peak_ratio <= params.divergence_rate && area_ratio <= 1.0)
+        || (area_ratio <= params.divergence_rate && peak_ratio <= 1.0);
+    let divergent = new_extreme && weaker;
     Some(Div {
         dir: last.dir.clone(),
         cur: cur_seg,
@@ -1298,8 +1308,8 @@ pub fn analyze_klines(klines: &[Kline], label: &str, params: Option<Params>) -> 
     let zss = find_zhongshu(&bis);
     let trend = build_trend(&zss, kl[kl.len() - 1].close);
     let bsp = detect_bsp(&mut bis, &zss, &params, &kl);
-    let last_div = find_last_divergence(&bis);
-    let div = build_div(&bis, &m.hist);
+    let last_div = find_last_divergence(&bis, &params);
+    let div = build_div(&bis, &m.hist, &params);
 
     let n = kl.len();
     let last_i = n - 1;
@@ -1618,5 +1628,155 @@ mod tests {
         let k3 = vec![kl("2026-01-01", 10.0, 11.0), kl("2026-01-02", 10.0, 11.2)];
         let (_, st3, _) = eval_bsp_levels("sell", 11.0, &k3, 0);
         assert_eq!(st3, "invalidated");
+    }
+
+    fn probe_bi(i: usize, dir: &str, high: f64, low: f64, area: f64, peak: f64) -> Bi {
+        Bi {
+            idx: i,
+            start: BiNode {
+                dt: format!("d{}a", i), price: if dir == "up" { low } else { high },
+                knot: String::new(), raw_index: i * 2, k_idx: i,
+            },
+            end: BiNode {
+                dt: format!("d{}b", i), price: if dir == "up" { high } else { low },
+                knot: String::new(), raw_index: i * 2 + 1, k_idx: i,
+            },
+            dir: dir.to_string(), high, low, chg_pct: 0.0, signals: Vec::new(),
+            metrics: Metrics { amp: 0.0, bars: 0, area, peak, area_all: AreaAll { red: 0.0, green: 0.0 } },
+        }
+    }
+
+    #[test]
+    fn divergence_37_requires_new_extreme() {
+        // 第 37 课：a+A+b+B+c 是下跌时 c 一定要创新低，否则最多是盘整背驰，不构成趋势背驰。
+        // 构造：后一跌笔未创新低（11 > 10），但面积/柱峰明显萎缩。
+        let bis = vec![
+            probe_bi(0, "down", 12.0, 10.0, 100.0, 10.0),
+            probe_bi(1, "up", 13.0, 10.0, 20.0, 2.0),
+            probe_bi(2, "down", 13.0, 11.0, 10.0, 1.0),
+        ];
+        let params = Params::default();
+        let d = find_last_divergence(&bis, &params).unwrap();
+        assert!(!d.divergence, "第37课：c 未创新低不应判为趋势背驰，实际 divergence={}", d.divergence);
+        let dv = build_div(&bis, &[], &params).unwrap();
+        assert!(!dv.new_extreme, "该组合不应标记创新高/新低");
+        assert!(!dv.divergent, "第37课：未创新高/新低不应判为背驰，实际 divergent={}", dv.divergent);
+    }
+
+    #[test]
+    fn divergence_37_requires_new_extreme_on_up_bi() {
+        // 对称情形：上涨段末笔未创新高，即使柱峰/面积萎缩也不构成趋势背驰。
+        let bis = vec![
+            probe_bi(0, "up", 10.0, 8.0, 100.0, 10.0),
+            probe_bi(1, "down", 12.0, 9.0, 20.0, 2.0),
+            probe_bi(2, "up", 9.5, 8.0, 10.0, 1.0),
+        ];
+        let params = Params::default();
+        let dv = build_div(&bis, &[], &params).unwrap();
+        assert!(!dv.new_extreme, "末笔 9.5 未超过前高 10.0，不应标记创新高");
+        assert!(!dv.divergent, "第37课：上涨段 c 未创新高不应判为趋势背驰");
+    }
+
+    #[test]
+    fn divergence_37_allows_new_extreme_with_weaker_momentum() {
+        // 正向对照：创新低且柱峰/面积明显萎缩 → 趋势背驰成立。
+        let bis = vec![
+            probe_bi(0, "down", 12.0, 10.0, 100.0, 10.0),
+            probe_bi(1, "up", 13.0, 10.0, 20.0, 2.0),
+            probe_bi(2, "down", 13.0, 9.0, 30.0, 4.0),
+        ];
+        let params = Params::default();
+        let d = find_last_divergence(&bis, &params).unwrap();
+        assert!(d.divergence, "创新低且力度萎缩应判定趋势背驰，实际 divergence={}", d.divergence);
+        let dv = build_div(&bis, &[], &params).unwrap();
+        assert!(dv.new_extreme && dv.divergent, "创新低且力度萎缩应判定趋势背驰");
+    }
+
+    #[test]
+    fn divergence_rate_is_configurable() {
+        // divergence_rate 必须来自 Params，而非硬编码 0.9。
+        // 峰值比 0.8、面积比 0.8：默认 0.9 成立；收紧到 0.5 则不成立。
+        let bis = vec![
+            probe_bi(0, "down", 12.0, 10.0, 100.0, 10.0),
+            probe_bi(1, "up", 13.0, 10.0, 20.0, 2.0),
+            probe_bi(2, "down", 13.0, 9.0, 80.0, 8.0),
+        ];
+        let loose = Params::default();
+        assert!(find_last_divergence(&bis, &loose).unwrap().divergence);
+        let strict = Params { divergence_rate: 0.5, ..Params::default() };
+        assert!(
+            !find_last_divergence(&bis, &strict).unwrap().divergence,
+            "divergence_rate=0.5 时峰比 0.8 不应判背驰"
+        );
+        assert!(!build_div(&bis, &[], &strict).unwrap().divergent);
+    }
+
+    #[test]
+    fn strict_bi_gap_is_measured_on_merged_kline() {
+        // 第 62 课：先做包含处理，得到「没有包含关系的图形」，再在其上定义分型与笔；
+        // 第 77 课：顶和底之间至少有一个 K 线不属于顶分型与底分型。
+        // 因此间隔应在合并后 K 线上度量。本例顶底分型中心在合并 K 线 1 与 4（间隔 3，
+        // 两分型已用尽 K 线 2、3，无独立 K 线），但极值原始索引为 1 与 5（间隔 4）。
+        let mk = vec![
+            Merged { h: 10.0, l: 9.0, hi_idx: 0, lo_idx: 0, raw_start: 0, raw_end: 0 },
+            Merged { h: 9.0, l: 8.0, hi_idx: 1, lo_idx: 1, raw_start: 1, raw_end: 1 }, // 底分型 k=1
+            Merged { h: 11.0, l: 10.0, hi_idx: 2, lo_idx: 2, raw_start: 2, raw_end: 2 },
+            Merged { h: 12.0, l: 11.0, hi_idx: 3, lo_idx: 3, raw_start: 3, raw_end: 3 },
+            Merged { h: 13.0, l: 12.0, hi_idx: 5, lo_idx: 4, raw_start: 4, raw_end: 5 }, // 顶分型 k=4，极值原始索引 5
+            Merged { h: 11.0, l: 10.0, hi_idx: 6, lo_idx: 6, raw_start: 6, raw_end: 6 },
+        ];
+        let dts: Vec<String> = (0..6).map(|i| format!("d{}", i)).collect();
+        let fx = find_fenxing(&mk);
+        assert_eq!(fx.len(), 2, "应仅识别到底分型 k=1 与顶分型 k=4");
+        let bis = build_bi(&mk, &fx, &dts, &Params::default());
+        assert!(
+            bis.is_empty(),
+            "第62/77课：合并 K 线间隔仅 3，顶底之间无独立 K 线，不应成笔；实际笔数 {}",
+            bis.len()
+        );
+    }
+
+    #[test]
+    fn third_bsp_uses_leave_bi_and_pullback_bi() {
+        // 第 20 课：三买 = 离开中枢后回抽不回中枢；三卖 = 跌破中枢后反抽不回中枢。
+        // find_zhongshu 的 end_k 是「最后一根仍与中枢重叠的笔」——离开笔的起点仍在中枢内，
+        // 因此离开笔本身仍算重叠，end_k 即为离开笔；回抽笔为 end_k+1。回归验证该索引口径。
+        let mut up = vec![
+            probe_bi(0, "up", 12.0, 10.0, 1.0, 1.0),
+            probe_bi(1, "down", 12.0, 11.0, 1.0, 1.0),
+            probe_bi(2, "up", 12.5, 11.0, 1.0, 1.0),
+            probe_bi(3, "down", 12.5, 11.2, 1.0, 1.0),
+            probe_bi(4, "up", 14.0, 11.2, 1.0, 1.0), // 离开笔：high 14 > ZG 12
+            probe_bi(5, "down", 14.0, 13.0, 1.0, 1.0), // 回抽笔：low 13 > ZG 12
+        ];
+        let zss = find_zhongshu(&up);
+        assert_eq!(zss.len(), 1);
+        assert_eq!(zss[0].zg, 12.0);
+        assert_eq!(zss[0].zd, 11.0);
+        assert_eq!(zss[0].end_k, 4, "end_k 应为离开笔，而不是回抽笔");
+        let bsp = detect_bsp(&mut up, &zss, &Params::default(), &[]);
+        assert!(
+            bsp.iter().any(|p| p.bi_idx == 5 && p.kind == "3" && p.dir == "buy"),
+            "三买应落在回抽笔 bis[5]，实际 {:?}",
+            bsp.iter().map(|p| (p.bi_idx, p.kind.clone(), p.dir.clone())).collect::<Vec<_>>()
+        );
+
+        let mut down = vec![
+            probe_bi(0, "down", 12.0, 10.0, 1.0, 1.0),
+            probe_bi(1, "up", 12.0, 11.0, 1.0, 1.0),
+            probe_bi(2, "down", 12.5, 11.0, 1.0, 1.0),
+            probe_bi(3, "up", 12.5, 11.2, 1.0, 1.0),
+            probe_bi(4, "down", 11.2, 9.0, 1.0, 1.0), // 离开笔：low 9 < ZD 11
+            probe_bi(5, "up", 10.5, 9.0, 1.0, 1.0),   // 反抽笔：high 10.5 < ZD 11
+        ];
+        let zss = find_zhongshu(&down);
+        assert_eq!(zss.len(), 1);
+        assert_eq!(zss[0].end_k, 4, "end_k 应为向下离开笔");
+        let bsp = detect_bsp(&mut down, &zss, &Params::default(), &[]);
+        assert!(
+            bsp.iter().any(|p| p.bi_idx == 5 && p.kind == "3" && p.dir == "sell"),
+            "三卖应落在反抽笔 bis[5]，实际 {:?}",
+            bsp.iter().map(|p| (p.bi_idx, p.kind.clone(), p.dir.clone())).collect::<Vec<_>>()
+        );
     }
 }

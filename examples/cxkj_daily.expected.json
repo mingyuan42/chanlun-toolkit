@@ -1,5 +1,5 @@
 {
-  "engine_version": "v4.0.1",
+  "engine_version": "v4.1.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -57,70 +57,6 @@
         "k_idx": 9
       },
       "end": {
-        "dt": "2026-08-17 00:00",
-        "price": 61.8,
-        "type": "top",
-        "raw_index": 15,
-        "k_idx": 12
-      },
-      "dir": "up",
-      "high": 61.8,
-      "low": 49.77,
-      "chg_pct": 24.17,
-      "signals": [],
-      "metrics": {
-        "amp": 24.17,
-        "bars": 6,
-        "area": 1.71,
-        "peak": 1.249,
-        "area_all": {
-          "red": 1.71,
-          "green": 0.21
-        }
-      }
-    },
-    {
-      "idx": 2,
-      "start": {
-        "dt": "2026-08-17 00:00",
-        "price": 61.8,
-        "type": "top",
-        "raw_index": 15,
-        "k_idx": 12
-      },
-      "end": {
-        "dt": "2026-08-25 00:00",
-        "price": 54.91,
-        "type": "bottom",
-        "raw_index": 21,
-        "k_idx": 17
-      },
-      "dir": "down",
-      "high": 61.8,
-      "low": 54.91,
-      "chg_pct": -11.15,
-      "signals": [],
-      "metrics": {
-        "amp": 11.15,
-        "bars": 7,
-        "area": 0.0,
-        "peak": 0.0,
-        "area_all": {
-          "red": 6.74,
-          "green": 0.0
-        }
-      }
-    },
-    {
-      "idx": 3,
-      "start": {
-        "dt": "2026-08-25 00:00",
-        "price": 54.91,
-        "type": "bottom",
-        "raw_index": 21,
-        "k_idx": 17
-      },
-      "end": {
         "dt": "2026-08-31 00:00",
         "price": 59.9,
         "type": "top",
@@ -129,22 +65,22 @@
       },
       "dir": "up",
       "high": 59.9,
-      "low": 54.91,
-      "chg_pct": 9.09,
+      "low": 49.77,
+      "chg_pct": 20.35,
       "signals": [],
       "metrics": {
-        "amp": 9.09,
-        "bars": 5,
-        "area": 0.59,
-        "peak": 0.253,
+        "amp": 20.35,
+        "bars": 16,
+        "area": 7.53,
+        "peak": 1.45,
         "area_all": {
-          "red": 0.59,
-          "green": 0.03
+          "red": 7.53,
+          "green": 0.24
         }
       }
     },
     {
-      "idx": 4,
+      "idx": 2,
       "start": {
         "dt": "2026-08-31 00:00",
         "price": 59.9,
@@ -176,7 +112,7 @@
       }
     },
     {
-      "idx": 5,
+      "idx": 3,
       "start": {
         "dt": "2026-09-17 00:00",
         "price": 53.33,
@@ -208,7 +144,7 @@
       }
     },
     {
-      "idx": 6,
+      "idx": 4,
       "start": {
         "dt": "2026-09-23 00:00",
         "price": 59.83,
@@ -240,7 +176,7 @@
       }
     },
     {
-      "idx": 7,
+      "idx": 5,
       "start": {
         "dt": "2026-10-23 00:00",
         "price": 38.75,
@@ -274,7 +210,7 @@
       }
     },
     {
-      "idx": 8,
+      "idx": 6,
       "start": {
         "dt": "2026-11-04 00:00",
         "price": 44.14,
@@ -308,7 +244,7 @@
       }
     },
     {
-      "idx": 9,
+      "idx": 7,
       "start": {
         "dt": "2026-11-26 00:00",
         "price": 32.17,
@@ -345,13 +281,13 @@
       "idx": 0,
       "dir": "down",
       "start_bi": 0,
-      "end_bi": 8,
-      "bis": 9,
+      "end_bi": 6,
+      "bis": 7,
       "start_dt": "2026-07-31 00:00",
       "start_px": 60.6,
       "end_dt": "2026-11-26 00:00",
       "end_px": 32.17,
-      "high": 61.8,
+      "high": 60.6,
       "low": 32.17,
       "chg_pct": -46.91,
       "confirmed": false,
@@ -360,13 +296,13 @@
   ],
   "zss": [
     {
-      "zg": 60.6,
-      "zd": 54.91,
-      "gg": 61.8,
+      "zg": 59.9,
+      "zd": 53.33,
+      "gg": 60.6,
       "dd": 38.75,
-      "mid": 57.75,
+      "mid": 56.61,
       "start_k": 0,
-      "end_k": 6,
+      "end_k": 4,
       "start_dt": "2026-07-31 00:00",
       "end_dt": "2026-10-23 00:00",
       "dir": "up"
@@ -377,8 +313,8 @@
       "gg": 44.14,
       "dd": 32.17,
       "mid": 40.61,
-      "start_k": 7,
-      "end_k": 9,
+      "start_k": 5,
+      "end_k": 7,
       "start_dt": "2026-10-23 00:00",
       "end_dt": "2026-12-10 00:00",
       "dir": "down"
@@ -394,27 +330,27 @@
         "from_zs": 0,
         "to_zs": 1,
         "kind": "down",
-        "gap_pct": -22.67
+        "gap_pct": -20.38
       }
     ]
   },
   "bsp": [
     {
-      "bi_idx": 7,
+      "bi_idx": 5,
       "dir": "sell",
       "type": "3",
       "label": "三卖",
       "dt": "2026-11-04 00:00",
       "price": 44.14,
       "raw_index": 66,
-      "detail": "离开中枢 ZD 54.91 后反抽 44.14 不回中枢",
+      "detail": "离开中枢 ZD 53.33 后反抽 44.14 不回中枢",
       "confirmed": true,
-      "stop_price": 54.91,
+      "stop_price": 53.33,
       "status": "valid",
       "invalidated_dt": null
     },
     {
-      "bi_idx": 8,
+      "bi_idx": 6,
       "dir": "buy",
       "type": "1",
       "label": "一买",

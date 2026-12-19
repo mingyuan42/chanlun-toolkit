@@ -45,7 +45,7 @@ def main():
         # 1) Skill 封装 analyze(path, label) -> dict
         r = ce.analyze(csv_path, label)
         assert_match(r, golden, what=f'chan_engine.analyze({csv_rel})')
-        assert r['engine_version'] == 'v4.0.1'
+        assert r['engine_version'] == 'v4.1.0'
 
         # 2) 原生扩展直接调用（JSON 字符串接口）
         r2 = json.loads(chanlun_rs.analyze_csv_json(csv_path, label))
@@ -59,7 +59,7 @@ def main():
 
         # 4) 摘要为纯文本且含关键行
         txt = ce.summarize(csv_path, label)
-        assert '引擎 v4.0.1' in txt and '买卖点' in txt and '线段' in txt and '失效位' in txt
+        assert '引擎 v4.1.0' in txt and '买卖点' in txt and '线段' in txt and '失效位' in txt
 
         # 5) v2.1 唯一性约束
         tri = [p for p in r['bsp'] if p['type'] == '3']

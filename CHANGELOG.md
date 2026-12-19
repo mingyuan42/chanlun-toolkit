@@ -4,7 +4,20 @@
 
 ## [Unreleased] — 2026-12-19
 
-**Skill 研报升级为四级别联立（5 分钟 / 30 分钟 / 日线 / 周线），新增短线 / 中线 / 长线趋势分析与条件化推演。** 引擎算法与 `ENGINE_VERSION` 不变（仍为 `v4.0.1`），仅 Skill 报告链路升级。
+**Skill 研报升级为四级别联立（5 分钟 / 30 分钟 / 日线 / 周线），新增短线 / 中线 / 长线趋势分析与条件化推演。** 本轮未再改动报告链路；引擎另见 `v4.1.0` 条目。
+
+## [v4.1.0] — 2026-12-19
+
+**按缠论原文继续审查并修正两处确定性缺陷：趋势背驰缺少「创新高/新低」前提（第 37 课）；严格笔间隔误按原始 K 线而非合并后 K 线度量（第 62/77 课）。** 黄金样本重新生成；走势类型、中枢数量与买卖点标签不变，笔端点发生位移。
+
+### 引擎修复（v4.1.0）
+- **趋势背驰必须创新极值**（第 37 课「上涨 c 一定要创新高、下跌 c 一定要创新低，否则最多按盘整背驰处理」）：`find_last_divergence` 与 `build_div` 把 `new_extreme` 设为 `divergence` / `divergent` 的必要条件；柱峰比、面积比仍照常输出供盘整背驰观察，不置位趋势背驰字段。
+- **`divergence_rate` 参数化统一**：`find_last_divergence` / `build_div` 原先硬编码 `0.9`，现改为与 `detect_bsp` 一样统一取自 `Params.divergence_rate`。
+- **严格笔间隔改按合并后 K 线**（第 62 课「先做包含处理……处理成没有包含关系的图形」、第 77 课「顶和底之间至少有一个 K 线不属于顶分型与底分型」）：`build_bi` 的 `sep` 由 `raw_index` 改为 `k_idx`。原先包含压缩会高估间隔，把顶底共用分型 K 线的伪笔放进来。
+- 新增回归测试：`divergence_37_requires_new_extreme`（含上涨对称与正向对照）、`divergence_rate_is_configurable`、`strict_bi_gap_is_measured_on_merged_kline`、`third_bsp_uses_leave_bi_and_pullback_bi`（后者确认三买/三卖 `end_k`/`end_k+1` 索引口径正确，非缺陷）。
+- 黄金样本重生成：`examples/cxkj_daily.expected.json` 笔数 10→8，`examples/cxkj_30min.expected.json` 笔数 22→20；两者 `trend.kind`、中枢数、买卖点标签、背驰结论均不变。
+- 文档：`docs/chan_original_basis.md` 第 3/6/11 节同步；`README.md`、`SKILL.md`、`chan_rules.md`、`chan_engine.py` 与四端 README 的版本号与口径描述同步。
+- 版本号：`ENGINE_VERSION = v4.1.0`；Cargo workspace / core / npm 包 / 测试 / 黄金样本同步。
 
 ### 报告模板与生成脚本
 - `report_template.html` 重构为多级别版式：核心观点 → KPI（长线 / 中线 / 短线 / 超短线 / 分水岭）→ 01 多级别结构快照（四行自动汇总）→ 02 多级别联立研判（短线 / 中线 / 长线三卡 + 四级别联立矩阵 + 联立推演）→ 03 情景推演 → 04~07 周线（青）/ 日线（蓝）/ 30 分钟（紫）/ 5 分钟（琥珀）四章（导读 + K 线图 + MACD + 引擎买卖点表 + 笔序列表）→ 08 多级别背驰与买卖点 → 09 关键价位与条件化框架 → 风险提示 → 免责声明
