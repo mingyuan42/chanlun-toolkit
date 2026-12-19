@@ -1,5 +1,5 @@
 {
-  "engine_version": "v3.2.0",
+  "engine_version": "v4.0.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -44,10 +44,7 @@
         "area_all": {
           "red": 6.67,
           "green": 0.0
-        },
-        "rsi": 57.72,
-        "vol": 40975991.0,
-        "vol_avg": 5853713.0
+        }
       }
     },
     {
@@ -79,10 +76,7 @@
         "area_all": {
           "red": 1.71,
           "green": 0.21
-        },
-        "rsi": 72.96,
-        "vol": 26953451.0,
-        "vol_avg": 4492241.83
+        }
       }
     },
     {
@@ -114,10 +108,7 @@
         "area_all": {
           "red": 6.74,
           "green": 0.0
-        },
-        "rsi": 58.81,
-        "vol": 25561213.0,
-        "vol_avg": 3651601.86
+        }
       }
     },
     {
@@ -149,10 +140,7 @@
         "area_all": {
           "red": 0.59,
           "green": 0.03
-        },
-        "rsi": 63.39,
-        "vol": 13466217.0,
-        "vol_avg": 2693243.4
+        }
       }
     },
     {
@@ -184,10 +172,7 @@
         "area_all": {
           "red": 0.04,
           "green": 9.32
-        },
-        "rsi": 45.19,
-        "vol": 31272136.0,
-        "vol_avg": 2233724.0
+        }
       }
     },
     {
@@ -219,10 +204,7 @@
         "area_all": {
           "red": 0.1,
           "green": 2.9
-        },
-        "rsi": 58.7,
-        "vol": 12066882.0,
-        "vol_avg": 2413376.4
+        }
       }
     },
     {
@@ -254,10 +236,7 @@
         "area_all": {
           "red": 0.1,
           "green": 27.21
-        },
-        "rsi": 26.95,
-        "vol": 45257207.0,
-        "vol_avg": 2662188.65
+        }
       }
     },
     {
@@ -291,10 +270,7 @@
         "area_all": {
           "red": 1.07,
           "green": 3.89
-        },
-        "rsi": 46.17,
-        "vol": 32326246.0,
-        "vol_avg": 3591805.11
+        }
       }
     },
     {
@@ -328,10 +304,7 @@
         "area_all": {
           "red": 5.2,
           "green": 1.99
-        },
-        "rsi": 30.8,
-        "vol": 53467366.0,
-        "vol_avg": 3145139.18
+        }
       }
     },
     {
@@ -363,10 +336,7 @@
         "area_all": {
           "red": 12.44,
           "green": 0.58
-        },
-        "rsi": 56.31,
-        "vol": 39388101.0,
-        "vol_avg": 3580736.45
+        }
       }
     }
   ],
@@ -439,17 +409,9 @@
       "raw_index": 66,
       "detail": "离开中枢 ZD 54.91 后反抽 44.14 不回中枢",
       "confirmed": true,
-      "checks": {
-        "macd": false,
-        "rsi": true,
-        "vol": false,
-        "score": 1
-      },
       "stop_price": 54.91,
       "status": "valid",
-      "invalidated_dt": null,
-      "mfe_pct": 37.21,
-      "bars_after": 32
+      "invalidated_dt": null
     },
     {
       "bi_idx": 8,
@@ -461,17 +423,9 @@
       "raw_index": 82,
       "detail": "创新低 32.17 < 38.75；柱峰比 0.20、面积比 0.07",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": true,
-        "vol": false,
-        "score": 2
-      },
       "stop_price": 32.17,
       "status": "valid",
-      "invalidated_dt": null,
-      "mfe_pct": 31.99,
-      "bars_after": 16
+      "invalidated_dt": null
     }
   ],
   "last_div": {
@@ -499,7 +453,6 @@
       0.931
     ]
   },
-  "rsi": 55.26,
   "div": {
     "dir": "up",
     "cur": {
@@ -528,50 +481,5 @@
     "peak_ratio": 3.19,
     "new_extreme": false,
     "divergent": false
-  },
-  "signal_stats": {
-    "total": 2,
-    "buy": 1,
-    "sell": 1,
-    "invalidated": 0,
-    "valid": 2,
-    "horizons": [
-      {
-        "horizon": 3,
-        "samples": 2,
-        "wins": 2,
-        "win_rate": 100.0,
-        "avg_return": 16.22,
-        "max_return": 22.07,
-        "min_return": 10.38
-      },
-      {
-        "horizon": 5,
-        "samples": 2,
-        "wins": 2,
-        "win_rate": 100.0,
-        "avg_return": 13.23,
-        "max_return": 21.54,
-        "min_return": 4.92
-      },
-      {
-        "horizon": 10,
-        "samples": 2,
-        "wins": 2,
-        "win_rate": 100.0,
-        "avg_return": 24.68,
-        "max_return": 29.78,
-        "min_return": 19.59
-      },
-      {
-        "horizon": 20,
-        "samples": 1,
-        "wins": 1,
-        "win_rate": 100.0,
-        "avg_return": 11.89,
-        "max_return": 11.89,
-        "min_return": 11.89
-      }
-    ]
   }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "chanlun-core"
-version = "3.2.0"
+version = "4.0.0"
 edition = "2021"
 description = "缠论结构引擎核心：包含处理 · 分型 · 严格笔 · 中枢 · 笔力度 · 背驰 · 形态学买卖点"
 license = "MIT"

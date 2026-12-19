@@ -45,7 +45,7 @@ def main():
         # 1) Skill 封装 analyze(path, label) -> dict
         r = ce.analyze(csv_path, label)
         assert_match(r, golden, what=f'chan_engine.analyze({csv_rel})')
-        assert r['engine_version'] == 'v3.2.0'
+        assert r['engine_version'] == 'v4.0.0'
 
         # 2) 原生扩展直接调用（JSON 字符串接口）
         r2 = json.loads(chanlun_rs.analyze_csv_json(csv_path, label))
@@ -59,7 +59,7 @@ def main():
 
         # 4) 摘要为纯文本且含关键行
         txt = ce.summarize(csv_path, label)
-        assert '引擎 v3.2.0' in txt and '买卖点' in txt and '线段' in txt and '失效位' in txt
+        assert '引擎 v4.0.0' in txt and '买卖点' in txt and '线段' in txt and '失效位' in txt
 
         # 5) v2.1 唯一性约束
         tri = [p for p in r['bsp'] if p['type'] == '3']
@@ -67,15 +67,27 @@ def main():
         keys = {f"{p['label']}@{p['price']}@{p['dt']}" for p in r['bsp']}
         assert len(keys) == len(r['bsp']), 'BSP 存在重复记录'
 
-        # 6) v3.2 新字段：线段 / 走势 / 失效位 / 统计
+        # 6) v4.0.0 原文口径字段：线段（第67课两种情况）/ 走势类型（第17/18/20课）/ 失效位与状态
         assert len(r['segs']) >= 1 and all(g['bis'] >= 3 and g['bis'] % 2 == 1 for g in r['segs']), '线段笔数约束不满足'
+        for g in r['segs']:
+            assert g['basis'] in ('fx', 'fx_gap', 'tail')
+            if g['basis'] == 'fx':
+                assert g['confirmed'] is True
+            if g['basis'] == 'tail':
+                assert g['confirmed'] is False
         assert r['trend']['kind'] in ('uptrend', 'downtrend', 'consolidation')
         assert len(r['trend']['legs']) == max(0, len(r['zss']) - 1)
+        if r['trend']['kind'] == 'uptrend':
+            assert len(r['zss']) >= 2 and all(l['kind'] == 'up' for l in r['trend']['legs'])
+        if r['trend']['kind'] == 'downtrend':
+            assert len(r['zss']) >= 2 and all(l['kind'] == 'down' for l in r['trend']['legs'])
         for p in r['bsp']:
             assert p['stop_price'] > 0 and p['status'] in ('valid', 'invalidated')
-            assert 0 <= p['checks']['score'] <= 3 and p['mfe_pct'] >= 0
-        assert r['signal_stats']['total'] == len(r['bsp'])
-        assert [h['horizon'] for h in r['signal_stats']['horizons']] == [3, 5, 10, 20]
+            assert (p['status'] == 'invalidated') == (p['invalidated_dt'] is not None)
+        # v4 移除无原文依据的字段
+        for k in ('rsi', 'signal_stats'):
+            assert k not in r
+        assert 'rsi' not in r['bis'][0]['metrics'] and 'checks' not in r['bsp'][0]
         print(f'  PASS {label}: bis={len(r["bis"])} segs={len(r["segs"])} zss={len(r["zss"])} bsp={len(r["bsp"])} trend={r["trend"]["kind"]}')
 
     # 6) 错误输入给出明确异常

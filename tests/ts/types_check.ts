@@ -21,8 +21,7 @@ import {
   type AreaAll,
   type Segment,
   type Trend,
-  type SignalStats,
-  type Checks,
+  type TrendLeg,
 } from 'chanlun-engine';
 
 const v: string = version();
@@ -68,13 +67,10 @@ if (bsp) {
   const kind: '1' | '2' | '3' = bsp.type;
   const confirmed: boolean = bsp.confirmed;
   const detail: string = bsp.detail;
-  const checks: Checks = bsp.checks;
-  const score: number = checks.score;
   const stopPrice: number = bsp.stop_price;
   const status: 'valid' | 'invalidated' = bsp.status;
   const invDt: string | null = bsp.invalidated_dt;
-  const mfe: number = bsp.mfe_pct;
-  void dir; void kind; void confirmed; void detail; void score; void stopPrice; void status; void invDt; void mfe;
+  void dir; void kind; void confirmed; void detail; void stopPrice; void status; void invDt;
 }
 
 const segs: Segment[] = a.segs;
@@ -88,11 +84,9 @@ if (firstSeg) {
 
 const trend: Trend = a.trend;
 const trendKind: 'uptrend' | 'downtrend' | 'consolidation' = trend.kind;
-const legs: number = trend.legs.length;
-const rsi: number = a.rsi;
-const stats: SignalStats = a.signal_stats;
-const statsTotal: number = stats.total;
-void trendKind; void legs; void rsi; void statsTotal;
+const legs: TrendLeg[] = trend.legs;
+const legKind: 'up' | 'down' | 'overlap' = legs[0]?.kind ?? 'overlap';
+void trendKind; void legKind;
 
 const lastDiv: LastDiv | null = a.last_div;
 if (lastDiv) {
@@ -112,6 +106,10 @@ const macd: MacdOut = a.macd;
 const hist5: number[] = macd.hist5;
 const counts: number = a.bars + a.merged_bars + a.fx_count;
 void v; void b; void c; void hist5; void counts;
+
+// @ts-expect-error v4.0.0 起移除无原文依据的 RSI 字段
+const removedRsi = a.rsi;
+void removedRsi;
 
 // @ts-expect-error 输出 schema 为 snake_case，不存在 camelCase 别名 lastClose
 const wrongKey = a.lastClose;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""缠论结构分析引擎 v3 —— Rust 核心（chanlun-core）的 Python 接口封装。
+"""缠论结构分析引擎 v4 —— Rust 核心（chanlun-core）的 Python 接口封装。
 
 算法全部在 Rust 中实现（仓库 crates/chanlun-core），本文件通过 PyO3 原生扩展 `chanlun_rs`
 调用，只保留 Skill 既有接口：
@@ -9,31 +9,30 @@
     summarize(path, label)     -> str      人类可读摘要
     CLI: python3 chan_engine.py <csv> [--label 名称] [--json out.json]
 
-口径（v3.2.0）：
-  1. K线包含处理：方向由「前两根非包含K线」决定，端点取原始K线真实极值；
-  2. 严格笔：端点原始K线间隔 ≥4（含端点共 5 根）、顶底交替、同向更极端则延伸端点；
-  3. 中枢：三笔重叠成枢（ZG=min(高)、ZD=max(低)），后续笔与 [ZD,ZG] 有重叠则延伸，记录 GG/DD；
-  4. 笔力度：MACD 同向柱面积 + 柱峰极值 + 幅度 + 跨度；
-  5. 背驰：双指标（面积比 / 柱峰比，阈值 0.9）；
-  6. 形态学买卖点：一类=创新极值+背驰；二类=一类后回撤不破前极值；
+口径（v4.0.0，全部以《教你炒股票》108 课原文为依据或由原文推出，逐条见 docs/chan_original_basis.md）：
+  1. K线包含处理（第62/65课）：方向由「前两根非包含K线」决定，端点取原始K线真实极值；
+  2. 分型（第62课）/ 严格笔（第62/65/77课）：端点原始K线间隔 ≥4（含端点共 5 根）、
+     顶底交替、顶高于底、同向更极端则延伸端点；
+  3. 中枢（第17/18/20课）：三笔重叠成枢（ZG=min(高)、ZD=max(低)），后续笔与 [ZD,ZG]
+     有重叠则延伸，记录 GG/DD；
+  4. 笔力度（第24课）：MACD 同向柱面积 + 柱峰极值 + 幅度 + 跨度；
+  5. 背驰（第24/37/43课）：面积比 + 柱峰比萎缩（阈值 0.9）且创新极值；
+  6. 买卖点（第17/18/20/21课）：一类=创新极值+背驰；二类=一类后回撤不破一类极值；
      三类=离开中枢后的首次回抽不回中枢（低点>ZG / 高点<ZD；每个中枢仅判定一次）；
-  7. 线段（v3.2.0）：特征序列分型法（参考 chan.py SegListChan/EigenFX，exclude_included=True）：
-     与线段反向的笔为特征元素，仅「当前元素包含新笔」才合并；up 找顶分型 / down 找底分型，
-     不成立丢首元素重放；终点取分型极值笔的前一笔；basis=fx / fx_gap / tail；
-     成段 >=3 笔（奇数），方向交替；
-  8. 走势定位（v3.2.0）：相邻中枢 ZD>前 ZG 记 up、ZG<前 ZD 记 down、否则 overlap；
-     kind=up->uptrend / down->downtrend / 否则 consolidation；另给 last_zs_pos / last_zs_pct；
-  9. 笔力度补充（v3.2.0）：metrics.rsi（区间 RSI14 极值）、vol / vol_avg（原始 K 线量合计/均值）；
- 10. 买卖点确认（v3.2.0）：checks{macd,rsi,vol,score} 相对前一同向笔；
- 11. 买卖点失效位与状态（v3.2.0）：stop_price（一/二类=信号价，三类买=ZG、三类卖=ZD），
-     raw_index+1 起买 low<stop / 卖 high>stop 即 invalidated 并记 invalidated_dt；
-     mfe_pct = 至失效或末尾的最大有利变动(%)，bars_after = 信号后根数；
- 12. 信号历史统计（v3.2.0）：signal_stats（total/buy/sell/invalidated/valid +
-     持有 3/5/10/20 根的 samples/wins/win_rate/avg|max|min_return，不计成本）。
+  7. 线段（第65/67/71/78课）：≥3 笔（奇数）且前三笔有重叠；与线段反向的笔为特征元素，
+     按一般K线包含关系非包含处理，up 找顶分型 / down 找底分型，终点取极值笔的前一笔；
+     第一种情况（无缺口）basis=fx confirmed=True；第二种情况（有缺口）须反向特征序列
+     出现分型才确认 basis=fx_gap（未确认 confirmed=False 并停止后续划分）；尾部无符合
+     两种情况的分型 basis=tail confirmed=False；
+  8. 走势类型（第17/18/20课）：仅 1 中枢=盘整；≥2 中枢依次同向且互不重叠=趋势
+     （uptrend/downtrend）；其余（重叠=扩展/方向不一致）consolidation；
+  9. 失效位与状态（由原文定义推出）：stop_price（一类=信号极值、二类=一类极值、
+     三类买=中枢 ZG / 三类卖=中枢 ZD），raw_index+1 起买 low<stop / 卖 high>stop
+     即 status=invalidated 并记 invalidated_dt。
 
 依赖：`chanlun_rs` 原生扩展。安装方式（二选一）：
   pip install ./crates/chanlun-py          # 从仓库源码构建（需 Rust 工具链）
-  pip install chanlun_rs-3.2.0-*.whl       # Release 附件中的预编译 wheel
+  pip install chanlun_rs-4.0.0-*.whl       # Release 附件中的预编译 wheel
 """
 import argparse
 import json
@@ -75,7 +74,7 @@ def summarize(path, label='标的'):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='缠论结构分析引擎 v3（Rust 核心 Python 接口）')
+    ap = argparse.ArgumentParser(description='缠论结构分析引擎 v4（Rust 核心 Python 接口）')
     ap.add_argument('csv')
     ap.add_argument('--label', default='标的')
     ap.add_argument('--json', dest='json_path', default=None)

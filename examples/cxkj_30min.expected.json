@@ -1,5 +1,5 @@
 {
-  "engine_version": "v3.2.0",
+  "engine_version": "v4.0.0",
   "params": {
     "divergence_rate": 0.9,
     "max_bs2_rate": 0.9999,
@@ -44,10 +44,7 @@
         "area_all": {
           "red": 0.03,
           "green": 1.59
-        },
-        "rsi": 12.5,
-        "vol": 4558290.0,
-        "vol_avg": 569786.25
+        }
       }
     },
     {
@@ -79,10 +76,7 @@
         "area_all": {
           "red": 0.0,
           "green": 4.32
-        },
-        "rsi": 24.87,
-        "vol": 4792412.0,
-        "vol_avg": 479241.2
+        }
       }
     },
     {
@@ -114,10 +108,7 @@
         "area_all": {
           "red": 0.02,
           "green": 0.62
-        },
-        "rsi": 22.57,
-        "vol": 1827453.0,
-        "vol_avg": 261064.71
+        }
       }
     },
     {
@@ -149,10 +140,7 @@
         "area_all": {
           "red": 5.99,
           "green": 0.0
-        },
-        "rsi": 69.29,
-        "vol": 8298877.0,
-        "vol_avg": 436783.0
+        }
       }
     },
     {
@@ -184,10 +172,7 @@
         "area_all": {
           "red": 2.06,
           "green": 8.75
-        },
-        "rsi": 20.83,
-        "vol": 11438876.0,
-        "vol_avg": 368996.0
+        }
       }
     },
     {
@@ -221,10 +206,7 @@
         "area_all": {
           "red": 2.7,
           "green": 0.91
-        },
-        "rsi": 50.95,
-        "vol": 4567714.0,
-        "vol_avg": 326265.29
+        }
       }
     },
     {
@@ -258,10 +240,7 @@
         "area_all": {
           "red": 2.15,
           "green": 1.7
-        },
-        "rsi": 22.06,
-        "vol": 5142336.0,
-        "vol_avg": 342822.4
+        }
       }
     },
     {
@@ -293,10 +272,7 @@
         "area_all": {
           "red": 0.83,
           "green": 0.91
-        },
-        "rsi": 60.37,
-        "vol": 3600497.0,
-        "vol_avg": 514356.71
+        }
       }
     },
     {
@@ -328,10 +304,7 @@
         "area_all": {
           "red": 3.95,
           "green": 2.38
-        },
-        "rsi": 26.47,
-        "vol": 6622141.0,
-        "vol_avg": 389537.71
+        }
       }
     },
     {
@@ -363,10 +336,7 @@
         "area_all": {
           "red": 14.72,
           "green": 2.77
-        },
-        "rsi": 76.61,
-        "vol": 16180138.0,
-        "vol_avg": 599264.37
+        }
       }
     },
     {
@@ -400,10 +370,7 @@
         "area_all": {
           "red": 1.61,
           "green": 0.1
-        },
-        "rsi": 62.32,
-        "vol": 2296721.0,
-        "vol_avg": 382786.83
+        }
       }
     },
     {
@@ -435,10 +402,7 @@
         "area_all": {
           "red": 0.0,
           "green": 1.39
-        },
-        "rsi": 66.91,
-        "vol": 2863597.0,
-        "vol_avg": 409085.29
+        }
       }
     },
     {
@@ -470,10 +434,7 @@
         "area_all": {
           "red": 0.0,
           "green": 3.92
-        },
-        "rsi": 50.31,
-        "vol": 2621808.0,
-        "vol_avg": 291312.0
+        }
       }
     },
     {
@@ -505,10 +466,7 @@
         "area_all": {
           "red": 0.07,
           "green": 1.45
-        },
-        "rsi": 71.15,
-        "vol": 3088427.0,
-        "vol_avg": 617685.4
+        }
       }
     },
     {
@@ -542,10 +500,7 @@
         "area_all": {
           "red": 0.18,
           "green": 1.08
-        },
-        "rsi": 46.89,
-        "vol": 3908380.0,
-        "vol_avg": 488547.5
+        }
       }
     },
     {
@@ -577,10 +532,7 @@
         "area_all": {
           "red": 3.76,
           "green": 3.55
-        },
-        "rsi": 74.08,
-        "vol": 9983199.0,
-        "vol_avg": 369748.11
+        }
       }
     },
     {
@@ -614,10 +566,7 @@
         "area_all": {
           "red": 2.14,
           "green": 2.93
-        },
-        "rsi": 41.59,
-        "vol": 7812441.0,
-        "vol_avg": 520829.4
+        }
       }
     },
     {
@@ -649,10 +598,7 @@
         "area_all": {
           "red": 0.0,
           "green": 2.94
-        },
-        "rsi": 49.67,
-        "vol": 2635870.0,
-        "vol_avg": 239624.55
+        }
       }
     },
     {
@@ -684,10 +630,7 @@
         "area_all": {
           "red": 0.02,
           "green": 0.16
-        },
-        "rsi": 46.96,
-        "vol": 1060411.0,
-        "vol_avg": 151487.29
+        }
       }
     },
     {
@@ -719,10 +662,7 @@
         "area_all": {
           "red": 0.23,
           "green": 0.0
-        },
-        "rsi": 54.28,
-        "vol": 1684010.0,
-        "vol_avg": 187112.22
+        }
       }
     },
     {
@@ -756,10 +696,7 @@
         "area_all": {
           "red": 0.6,
           "green": 0.0
-        },
-        "rsi": 50.28,
-        "vol": 1329504.0,
-        "vol_avg": 166188.0
+        }
       }
     },
     {
@@ -791,10 +728,7 @@
         "area_all": {
           "red": 0.94,
           "green": 0.0
-        },
-        "rsi": 72.78,
-        "vol": 1722539.0,
-        "vol_avg": 344507.8
+        }
       }
     }
   ],
@@ -812,24 +746,8 @@
       "high": 44.04,
       "low": 33.01,
       "chg_pct": -25.05,
-      "confirmed": true,
-      "basis": "fx"
-    },
-    {
-      "idx": 1,
-      "dir": "up",
-      "start_bi": 9,
-      "end_bi": 15,
-      "bis": 7,
-      "start_dt": "2026-11-26 10:00",
-      "start_px": 33.01,
-      "end_dt": "2026-12-10 11:00",
-      "end_px": 42.46,
-      "high": 42.46,
-      "low": 33.01,
-      "chg_pct": 28.63,
       "confirmed": false,
-      "basis": "tail"
+      "basis": "fx_gap"
     }
   ],
   "zss": [
@@ -871,7 +789,7 @@
     }
   ],
   "trend": {
-    "kind": "uptrend",
+    "kind": "consolidation",
     "zs_count": 3,
     "last_zs_pos": "above",
     "last_zs_pct": 4.44,
@@ -901,17 +819,9 @@
       "raw_index": 84,
       "detail": "离开中枢 ZD 39.95 后反抽 38.0 不回中枢",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": true,
-        "vol": true,
-        "score": 3
-      },
       "stop_price": 39.95,
       "status": "invalidated",
-      "invalidated_dt": "2026-11-30 15:00",
-      "mfe_pct": 18.12,
-      "bars_after": 171
+      "invalidated_dt": "2026-11-30 15:00"
     },
     {
       "bi_idx": 6,
@@ -923,17 +833,9 @@
       "raw_index": 98,
       "detail": "创新低 33.61 < 36.13；柱峰比 0.82、面积比 0.19",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": true,
-        "vol": true,
-        "score": 3
-      },
       "stop_price": 33.61,
       "status": "invalidated",
-      "invalidated_dt": "2026-11-25 15:00",
-      "mfe_pct": 13.48,
-      "bars_after": 157
+      "invalidated_dt": "2026-11-25 15:00"
     },
     {
       "bi_idx": 10,
@@ -945,17 +847,9 @@
       "raw_index": 151,
       "detail": "离开中枢 ZG 38.0 后回抽 39.08 不回中枢",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": true,
-        "vol": true,
-        "score": 3
-      },
       "stop_price": 38.0,
       "status": "invalidated",
-      "invalidated_dt": "2026-12-07 10:00",
-      "mfe_pct": 6.19,
-      "bars_after": 104
+      "invalidated_dt": "2026-12-07 10:00"
     },
     {
       "bi_idx": 14,
@@ -967,17 +861,9 @@
       "raw_index": 176,
       "detail": "创新低 37.88 < 38.7；柱峰比 0.52、面积比 0.28",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": false,
-        "vol": false,
-        "score": 1
-      },
       "stop_price": 37.88,
       "status": "invalidated",
-      "invalidated_dt": "2026-12-08 10:00",
-      "mfe_pct": 4.54,
-      "bars_after": 79
+      "invalidated_dt": "2026-12-08 10:00"
     },
     {
       "bi_idx": 16,
@@ -989,17 +875,9 @@
       "raw_index": 216,
       "detail": "一买后回踩 39.63 不破前低 37.88；回撤比 0.55",
       "confirmed": true,
-      "checks": {
-        "macd": false,
-        "rsi": false,
-        "vol": false,
-        "score": 0
-      },
-      "stop_price": 39.63,
-      "status": "invalidated",
-      "invalidated_dt": "2026-12-15 10:30",
-      "mfe_pct": 1.82,
-      "bars_after": 39
+      "stop_price": 37.88,
+      "status": "valid",
+      "invalidated_dt": null
     },
     {
       "bi_idx": 20,
@@ -1011,17 +889,9 @@
       "raw_index": 247,
       "detail": "离开中枢 ZG 40.17 后回抽 40.32 不回中枢",
       "confirmed": true,
-      "checks": {
-        "macd": true,
-        "rsi": true,
-        "vol": false,
-        "score": 2
-      },
       "stop_price": 40.17,
       "status": "valid",
-      "invalidated_dt": null,
-      "mfe_pct": 3.5,
-      "bars_after": 8
+      "invalidated_dt": null
     }
   ],
   "last_div": {
@@ -1049,7 +919,6 @@
       0.157
     ]
   },
-  "rsi": 65.21,
   "div": {
     "dir": "up",
     "cur": {
@@ -1078,50 +947,5 @@
     "peak_ratio": 5.11,
     "new_extreme": true,
     "divergent": false
-  },
-  "signal_stats": {
-    "total": 6,
-    "buy": 5,
-    "sell": 1,
-    "invalidated": 5,
-    "valid": 1,
-    "horizons": [
-      {
-        "horizon": 3,
-        "samples": 6,
-        "wins": 6,
-        "win_rate": 100.0,
-        "avg_return": 2.28,
-        "max_return": 6.13,
-        "min_return": 0.69
-      },
-      {
-        "horizon": 5,
-        "samples": 6,
-        "wins": 6,
-        "win_rate": 100.0,
-        "avg_return": 3.15,
-        "max_return": 6.81,
-        "min_return": 1.03
-      },
-      {
-        "horizon": 10,
-        "samples": 5,
-        "wins": 4,
-        "win_rate": 80.0,
-        "avg_return": 3.78,
-        "max_return": 8.87,
-        "min_return": -0.46
-      },
-      {
-        "horizon": 20,
-        "samples": 5,
-        "wins": 5,
-        "win_rate": 100.0,
-        "avg_return": 2.6,
-        "max_return": 5.49,
-        "min_return": 1.04
-      }
-    ]
   }
 }

@@ -39,17 +39,16 @@ await init({ module_or_path: fs.readFileSync('./pkg/chanlun_wasm_bg.wasm') });
 
 | 函数 | 说明 |
 |---|---|
-| `engine_version()` | 引擎版本号，如 `'v3.2.0'` |
+| `engine_version()` | 引擎版本号，如 `'v4.0.0'` |
 | `analyze_klines_json(klinesJson, label)` | 输入 K 线 JSON 数组，返回扩展 JSON 字符串（见下） |
 
 入参 K 线：`[{ "date": "2026-07-27", "open": 49.5, "high": 55.03, "low": 38.11, "close": 49.0, "volume": 29901292 }]`（`volume` 可省略；内部按规范化日期升序稳定排序）。
 
-返回值 = 标准 `Analysis` 全部字段（同 Python / Node 接口，见根 README「输出 schema」；含 v3.2.0 的 `segs/trend/rsi/signal_stats` 与 `bsp` 扩展字段）+ 附加字段：
+返回值 = 标准 `Analysis` 全部字段（同 Python / Node 接口，见根 README「输出 schema」；含原文口径的 `segs/trend` 与 `bsp` 的 `stop_price/status/invalidated_dt`）+ 附加字段：
 
 | 附加字段 | 说明 |
 |---|---|
 | `macd_series{dif, dea, hist}` | 逐 bar 的 MACD 序列（4 位小数），图表绘制用；末值与 `macd.dif/dea/hist`、`macd.hist5` 对齐 |
-| `rsi_series[]` | **v3.2.0**：逐 bar 的 RSI14 序列（2 位小数，Wilder 平滑），长度=bars，末值等于 `rsi` |
 | `dates[]` / `closes[]` | 规范化日期轴（`YYYY-MM-DD HH:MM`）与收盘价序列（与排序后 K 线一一对应） |
 | `raw_count` | 输入 K 线根数 |
 
@@ -61,4 +60,4 @@ await init({ module_or_path: fs.readFileSync('./pkg/chanlun_wasm_bg.wasm') });
 node tests/test_wasm.mjs     # 在仓库根目录执行；与 examples/*.expected.json 逐字段一致 + 附加字段/鲁棒性检查
 ```
 
-WASM 产物已随 Release 提供 `chanlun-wasm-3.2.0.tar.gz`（解压即得 `pkg/` 内容）；本地未构建时 `tests/run_tests.sh` 的 5/5 阶段会自动跳过。
+WASM 产物已随 Release 提供 `chanlun-wasm-4.0.0.tar.gz`（解压即得 `pkg/` 内容）；本地未构建时 `tests/run_tests.sh` 的 5/5 阶段会自动跳过。

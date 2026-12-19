@@ -1,7 +1,7 @@
 # chanlun-toolkit · 缠论结构分析工具包
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Engine](https://img.shields.io/badge/engine-v3.2.0-e43716.svg)](#八版本演进)
+[![Engine](https://img.shields.io/badge/engine-v4.0.0-e43716.svg)](#八版本演进)
 [![Rust](https://img.shields.io/badge/core-Rust-000000.svg?logo=rust)](./crates/chanlun-core)
 [![Python](https://img.shields.io/badge/bindings-Python%20%7C%20PyO3-3776ab.svg?logo=python)](./crates/chanlun-py)
 [![TypeScript](https://img.shields.io/badge/bindings-TypeScript%20%7C%20napi--rs-3178c6.svg?logo=typescript)](./packages/chanlun-node)
@@ -9,27 +9,29 @@
 
 把「一只 A 股标的 → 一份带交互图表的缠论研报」的流程工程化：**一个 Rust 引擎核心 `chanlun-core`，三套语言接口（Python / TypeScript / WebAssembly），外加一个可被 AI Agent 直接调用的研报 Skill**。
 
-- 引擎口径参照开源实现 [chan.py](https://github.com/Vespa314/chan.py)、[chanlun-pro](https://github.com/yijixiuxin/chanlun-pro) 与 [czsc](https://github.com/waditu/czsc)，但**零第三方缠论依赖**。算法只写一遍（Rust），Python、TypeScript、浏览器三端共享同一份实现与同一份输出 schema，不再有双实现漂移问题。
+- **口径以缠论原文为唯一依据**：所有规则取自缠中说禅《教你炒股票》108 课原文，或由原文定义直接推出，逐条溯源见 [`docs/chan_original_basis.md`](./docs/chan_original_basis.md)。原文未使用的指标（RSI、成交量指标、信号收益统计等）不进入引擎；**零第三方缠论依赖**。算法只写一遍（Rust），Python、TypeScript、浏览器三端共享同一份实现与同一份输出 schema。
 - Python 接口：**PyO3** 扩展模块 `chanlun_rs`（maturin 构建 wheel / pip 安装）；TypeScript 接口：**napi-rs** 原生插件 `@chanlun/engine`（6 平台预编译子包 + `index.d.ts` 全量类型）；WebAssembly 接口：**wasm-bindgen** 产物 `chanlun_wasm`（`--target web`，在线站点即用此接口实时计算）。
-- **v3.2.0 结构补全**（参考上述三个仓库）：**线段**（特征序列分型法，含缺口分型与尾部未成段标注）、**走势定位**（相邻中枢关系 → uptrend / downtrend / consolidation）、**多指标确认**（MACD 力度 + RSI14 + 量能）、**买卖点失效位与状态**（`stop_price` / `invalidated` / `mfe_pct`）、**信号历史表现统计**（持有 3/5/10/20 根胜率与收益）；全部为**新增字段**，v3.1.0 既有分型/笔/中枢/买卖点结果逐字段不变。
+- **v4.0.0 口径回归原文**：**移除** v3.2.0 中无原文依据的 RSI / 成交量 / 多指标确认 `checks` / `mfe_pct` / `bars_after` / 信号收益统计 `signal_stats`；**按原文重做** 线段（第 65/67/71/78 课：特征序列 + 包含处理 + 第一种/第二种情况）、走势类型（第 17/18/20 课：仅 1 中枢为盘整、≥2 个依次同向且互不重叠中枢为趋势、否则盘整）、买卖点失效位与状态（由原文定义推出：`stop_price` / `status` / `invalidated_dt`）。
 - 引擎负责**计算与排版**，Agent 负责**研判与行文**：结构可复算、结论可追溯到具体笔/中枢/背驰/失效价位。
 
 > 在线体验（完整站点：108 课原文 + 标的分析（Rust/WASM 实时运行）+ AI 问答）：<https://chanlun-studio.app.workbuddy.host/?sharecode=AVYDE73PPH>
 >
-> 预编译产物（研报 Skill 包、Python wheel、WASM 包、`@chanlun/engine` 主包 + 6 平台子包 tgz）：[GitHub Releases · v3.2.0](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v3.2.0)
+> 预编译产物（研报 Skill 包、Python wheel、WASM 包、`@chanlun/engine` 主包 + 6 平台子包 tgz）：[GitHub Releases · v4.0.0](https://github.com/mingyuan42/chanlun-toolkit/releases/tag/v4.0.0)
 
 ---
 
 ## 一、架构
 
 ```
-                         ┌──────────────────────────────────────┐
-                         │        chanlun-core（Rust）           │
-                         │  包含 → 分型 → 严格笔 → 线段 → 中枢   │
-                         │  → 走势定位 → 笔力度(MACD/RSI/量)     │
-                         │  → 背驰 → 买卖点(失效位/确认度/统计)   │
-                         │  analyze_csv / analyze_klines        │
-                         └───┬──────────────┬──────────────┬────┘
+                         ┌──────────────────────────────────────────┐
+                         │          chanlun-core（Rust）             │
+                         │  包含 → 分型 → 严格笔 → 中枢 → 线段       │
+                         │  （第62/65/77课）    （第17/18/20课）      │
+                         │  → 走势类型（第17/18/20课）               │
+                         │  → 笔力度 / 背驰（第24/37/43课，MACD）    │
+                         │  → 买卖点（第17/18/20/21课）+ 失效位/状态  │
+                         │  analyze_csv / analyze_klines            │
+                         └───┬──────────────┬──────────────┬────────┘
                              ▼              ▼              ▼
               ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────────┐
               │ chanlun-py(PyO3) │ │ chanlun-node     │ │ chanlun-wasm         │
@@ -46,10 +48,12 @@
 ```
 chanlun-toolkit/
 ├── Cargo.toml / Cargo.lock            # Rust workspace（core / py / node / wasm 四个 crate）
+├── docs/
+│   └── chan_original_basis.md         # ★ 缠论原文口径逐条溯源（课号 → 规则 → 实现）
 ├── crates/
 │   ├── chanlun-core/                  # ★ 引擎核心（库 + CLI `chanlun`）
 │   │   ├── src/lib.rs                 #   算法实现、数据结构、serde schema
-│   │   ├── src/bin/chanlun.rs         #   CLI：CSV → 摘要 / JSON（含线段/走势/失效位/统计）
+│   │   ├── src/bin/chanlun.rs         #   CLI：CSV → 摘要 / JSON（含线段/走势/失效位）
 │   │   └── tests/golden.rs            #   黄金样本回归（Rust 侧）
 │   ├── chanlun-py/                    # PyO3 绑定 → Python 模块 chanlun_rs（pyproject: maturin）
 │   ├── chanlun-node/                  # napi-rs 绑定 → 原生插件（cdylib）
@@ -105,19 +109,19 @@ let r2 = analyze_klines(&klines, "日线", Some(Params { divergence_rate: 0.9, m
 
 ```toml
 [dependencies]
-chanlun-core = { git = "https://github.com/mingyuan42/chanlun-toolkit", package = "chanlun-core", tag = "v3.2.0" }
+chanlun-core = { git = "https://github.com/mingyuan42/chanlun-toolkit", package = "chanlun-core", tag = "v4.0.0" }
 ```
 
 ### 2) Python（PyO3 扩展 `chanlun_rs`）
 
 ```bash
-bash scripts/build-bindings.sh --install-py   # 或：pip install ./crates/chanlun-py；或 pip install chanlun_rs-3.2.0-*.whl
+bash scripts/build-bindings.sh --install-py   # 或：pip install ./crates/chanlun-py；或 pip install chanlun_rs-4.0.0-*.whl
 ```
 
 ```python
 import json, chanlun_rs
 
-chanlun_rs.version()   # 'v3.2.0'
+chanlun_rs.version()   # 'v4.0.0'
 r = json.loads(chanlun_rs.analyze_csv_json("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 r["merged_bars"], r["fx_count"], len(r["bis"]), len(r["zss"]), len(r["bsp"])   # 77 34 10 2 2
 ```
@@ -139,19 +143,19 @@ print(summarize("examples/cxkj_daily.csv", "长鑫科技(688825) 日线"))
 npm install @chanlun/engine        # 发布到 npm 后：主包 + 当前平台子包（optionalDependencies，6 平台预编译）
 ```
 
-> **发布状态**：v3.2.0 的主包与 6 个平台子包已由 CI 打好 tgz（见 Release 附件），**尚未发布到 npm 公共源**。在仓库 Secrets 配置 `NPM_TOKEN` 后推送 `v*` tag，`pack-npm` job 会先发布 6 个子包、再发布主包；也可用 Release 附件本地安装：
+> **发布状态**：v4.0.0 的主包与 6 个平台子包已由 CI 打好 tgz（见 Release 附件），**尚未发布到 npm 公共源**。在仓库 Secrets 配置 `NPM_TOKEN` 后推送 `v*` tag，`pack-npm` job 会先发布 6 个子包、再发布主包；也可用 Release 附件本地安装：
 >
 > ```bash
-> npm install ./chanlun-engine-3.2.0.tgz ./chanlun-engine-<abi>-3.2.0.tgz   # 或分别解压到 node_modules/@chanlun/{engine,engine-<abi>}
+> npm install ./chanlun-engine-4.0.0.tgz ./chanlun-engine-<abi>-4.0.0.tgz   # 或分别解压到 node_modules/@chanlun/{engine,engine-<abi>}
 > ```
 
 ```ts
 import { analyze, analyzeCsv, parseCsvFile, version, type Analysis, type Kline } from '@chanlun/engine';
 
-version();                                          // 'v3.2.0'
+version();                                          // 'v4.0.0'
 const klines: Kline[] = parseCsvFile('examples/cxkj_daily.csv');
 const a: Analysis = analyze(klines, '长鑫科技(688825) 日线');   // 或 analyzeCsv(path, label)
-a.bis[0].metrics.area; a.zss[0].zg; a.bsp[0].label; a.last_div?.divergence;
+a.bis[0].metrics.area; a.zss[0].zg; a.segs[0].basis; a.trend.kind; a.bsp[0].stop_price; a.bsp[0].status;
 ```
 
 本地源码构建（需 Rust 工具链）：
@@ -191,7 +195,7 @@ raw.bis.length, raw.zss.length, raw.bsp.length;          // 10 2 2
 raw.macd_series.hist.length;                             // 逐 bar MACD 柱（附加字段，WASM 层提供）
 ```
 
-WASM 导出：`engine_version()`、`analyze_klines_json(klines_json, label)`。返回值为标准 `Analysis` JSON 全部字段 + `macd_series{dif,dea,hist}`、`rsi_series`、`dates`、`closes`、`raw_count`（附加字段仅在 WASM 层拼接，核心 schema 与黄金样本不变）。WASM 无文件系统，不提供 CSV 路径入口。
+WASM 导出：`engine_version()`、`analyze_klines_json(klines_json, label)`。返回值为标准 `Analysis` JSON 全部字段 + `macd_series{dif,dea,hist}`、`dates`、`closes`、`raw_count`（附加字段仅在 WASM 层拼接，核心 schema 与黄金样本不变）。WASM 无文件系统，不提供 CSV 路径入口。
 
 ### 5) 回归测试
 
@@ -202,12 +206,12 @@ node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/b
 
 | 阶段 | 内容 |
 |---|---|
-| `cargo test -p chanlun-core` | 舍入 / EMA / 日期归一化单测 + `tests/golden.rs` 两份黄金样本逐字段回归 + 非法输入报错 |
+| `cargo test -p chanlun-core` | 舍入 / EMA / 日期归一化单测 + 原文规则单测（线段三笔重叠、走势类型、失效位）+ `tests/golden.rs` 两份黄金样本逐字段回归 + 非法输入报错 |
 | Rust CLI | 输出 JSON 与 `examples/*.expected.json` 逐字段比对 |
 | `tests/test_python_api.py` | `chanlun_rs` 原生接口、`chan_engine.py` 封装、K 线数组入口、摘要、唯一性约束、错误输入 |
 | `tests/test_node_api.mjs` | 平台感知加载器、`analyzeCsv`、`parseCsvFile → analyze`、乱序输入、空输入报错、版本号 |
 | `tests/test_wasm.mjs` | WASM 输出与黄金样本逐字段一致、`macd_series` 与 `macd.hist/hist5` 对齐、乱序与错误输入 |
-| `tsc --noEmit`（CI） | `tests/ts/types_check.ts` 严格类型检查（含 `@ts-expect-error` 反向校验） |
+| `tsc --noEmit`（CI） | `tests/ts/types_check.ts` 严格类型检查（含 `@ts-expect-error` 反向校验，如 `r.rsi` / `signal_stats` 已不存在） |
 
 ---
 
@@ -220,54 +224,52 @@ node tests/test_wasm.mjs                # 单独跑 WASM（需先 bash scripts/b
 | `engine_version` / `params` / `label` / `bars` / `start` / `end` | 引擎版本、参数口径、标的、K 线数与区间 |
 | `last_close` / `max_high` / `min_low` | 区间统计 |
 | `merged_bars` / `fx_count` | 合并后标准 K 线数、分型数 |
-| `bis[]` | 严格笔：`idx, start/end{dt,price,type,raw_index,k_idx}, dir, high, low, chg_pct, signals[], metrics{amp,bars,area,peak,area_all{red,green},rsi,vol,vol_avg}`（`rsi`=区间 RSI14 极值，`vol/vol_avg`=原始 K 线成交量合计/均值，v3.2.0 新增） |
+| `bis[]` | 严格笔：`idx, start/end{dt,price,type,raw_index,k_idx}, dir, high, low, chg_pct, signals[], metrics{amp,bars,area,peak,area_all{red,green}}`（`area`=同向 MACD 柱面积、`peak`=柱峰极值、`area_all`=区间红/绿柱合计） |
 | `zss[]` | 中枢：`zg, zd, gg, dd, mid, start_k, end_k, start_dt, end_dt, dir` |
-| `segs[]` | **线段（v3.2.0 新增）**：`idx, dir, start_bi, end_bi, bis[], start_dt, start_px, end_dt, end_px, high, low, chg_pct, confirmed, basis`；`basis` ∈ `fx`（特征序列分型确认）/ `fx_gap`（带缺口分型，待反向确认）/ `tail`（尾部未成段） |
-| `trend` | **走势定位（v3.2.0 新增）**：`kind` ∈ `uptrend/downtrend/consolidation`、`zs_count`、`last_zs_pos` ∈ `above/inside/below/none`、`last_zs_pct`（收盘相对最近中枢中轴偏离 %）、`legs[]{from_zs, to_zs, kind: up/down/overlap, gap_pct}` |
-| `bsp[]` | 买卖点：`bi_idx, dir, type, label, dt, price, raw_index, detail, confirmed`；v3.2.0 新增 `checks{macd,rsi,vol,score}`（三指标确认度 0–3）、`stop_price`（失效位）、`status` ∈ `valid/invalidated`、`invalidated_dt`、`mfe_pct`（信号后最大有利变动 %）、`bars_after`（信号后 K 线数） |
-| `rsi` | **v3.2.0 新增**：末根 RSI14（Wilder 平滑） |
-| `signal_stats` | **信号历史统计（v3.2.0 新增）**：`total/buy/sell/invalidated/valid` + `horizons[4]`（持有 3/5/10/20 根：`horizon, samples, wins, win_rate, avg_return, max_return, min_return`，按后复权收盘价不计成本） |
+| `segs[]` | **线段（第 65/67/71/78 课）**：`idx, dir, start_bi, end_bi, bis[], start_dt, start_px, end_dt, end_px, high, low, chg_pct, confirmed, basis`；`basis` ∈ `fx`（第 67 课第一种情况：无缺口，已确认）/ `fx_gap`（第二种情况：有缺口，`confirmed=true` 表示反向特征序列已出现分型，`false` 表示数据尚不足、待确认）/ `tail`（尾部尚未出现符合两种情况的终点） |
+| `trend` | **走势类型（第 17/18/20 课）**：`kind` ∈ `uptrend`（≥2 中枢依次向上且互不重叠）/ `downtrend`（依次向下且互不重叠）/ `consolidation`（仅 1 中枢=盘整、中枢重叠=扩展、方向不一致）；`zs_count`、`last_zs_pos` ∈ `above/inside/below/none`、`last_zs_pct`（收盘相对最近中枢中轴偏离 %）、`legs[]{from_zs, to_zs, kind: up/down/overlap, gap_pct}` |
+| `bsp[]` | 买卖点：`bi_idx, dir, type, label, dt, price, raw_index, detail, confirmed, stop_price, status, invalidated_dt`；`stop_price`（失效位：一类=信号极值、二类=一类极值、三类买=中枢 ZG / 三类卖=中枢 ZD）、`status` ∈ `valid/invalidated`、`invalidated_dt`（首次跌破/升破的 K 线日期） |
 | `last_div` | 末段创新极值下跌笔 vs 前一跌笔：`prev_*/cur_*`、`area_ratio`、`peak_ratio`、`divergence` |
 | `macd` | `dif, dea, hist, hist5[]` |
 | `div` | 末笔 vs 前一同向笔：`cur/prev{start,end,start_px,end_px,green,red,min,max,bars}`、`area_ratio`、`peak_ratio`、`new_extreme`、`divergent` |
-| `macd_series` / `rsi_series` / `dates` / `closes` / `raw_count` | **仅 WASM 接口附加**：逐 bar 的 DIF/DEA/HIST（4 位小数）、RSI14 序列（2 位小数）、规范化日期轴、收盘价序列、输入 K 线数 |
+| `macd_series` / `dates` / `closes` / `raw_count` | **仅 WASM 接口附加**：逐 bar 的 DIF/DEA/HIST（4 位小数）、规范化日期轴、收盘价序列、输入 K 线数 |
 
 ---
 
-## 四、算法口径（v3.2.0）
+## 四、算法口径（v4.0.0 · 以《教你炒股票》108 课原文为依据）
 
-| 环节 | 口径 | 参数 |
+完整课号引用与原文摘录见 [`docs/chan_original_basis.md`](./docs/chan_original_basis.md)。
+
+| 环节 | 口径 | 原文依据 / 参数 |
 |---|---|---|
-| K 线包含处理 | 相邻 K 线存在包含关系时合并；**方向由前两根非包含 K 线决定**（上→高高，下→低低），记录 `hi_idx/lo_idx` 使端点取原始 K 线真实极值 | — |
-| 分型 | 标准 K 线序列上的三根顶/底分型 | — |
-| 严格笔 | 端点原始 K 线间隔 ≥4（含端点共 5 根）；顶底交替；同向出现更极端极值时延伸端点；端点须为区间极值 | `min_bi_len=4` |
-| 中枢 | 连续三笔重叠成枢：`ZG=min(高)`、`ZD=max(低)`；后续笔与 `[ZD, ZG]` 有重叠则延伸，`ZG/ZD` 不变，另记 `GG/DD` 与起止笔 | — |
-| 线段（v3.2.0） | 特征序列分型法（参考 chan.py `SegListChan/EigenFX`，`exclude_included=True` 口径）：取与线段方向**相反**的笔为特征元素（`{high, low}`）；仅「当前元素包含新笔」才合并，反向包含另起新元素；up 段找顶分型（`e0.high < e1.high && e2.high <= e1.high && e2.low < e1.low`，缺口 `e0.high < e1.low`）、down 段找底分型（对称）；分型不成立则丢弃首元素重放；只接受与线段同向的笔作为终点（`elem_peak_bi` 前一笔）；`basis=fx`（无缺口，`confirmed = 终点非最后一笔）/ `fx_gap`（有缺口待确认）/ `tail`（尾部未成段，取方向上最极端笔）；成段 ≥3 笔（奇数），下一段从 `end_bi+1` 起、方向交替 | — |
-| 走势定位（v3.2.0） | 相邻中枢 `legs`：后中枢 `ZD > 前中枢 ZG` 记 `up`、`ZG < 前 ZD` 记 `down`、否则 `overlap`（非重叠记 `gap_pct`）；`kind` = 末条 leg 为 `up`→`uptrend`、`down`→`downtrend`、否则 `consolidation`；另给收盘相对最近中枢的 `last_zs_pos` 与 `last_zs_pct` | — |
-| 笔力度 | `metrics{amp, bars, area, peak}`：同向 MACD 柱面积、柱峰极值、幅度、跨度；v3.2.0 增 `rsi`（上升笔取区间 RSI14 最大值、下跌笔取最小值）、`vol/vol_avg`（原始 K 线区间成交量合计/均值） | MACD(12, 26, 9)，EMA `adjust=False`；RSI14 Wilder 平滑（首值用前 N 根简单均值，无涨跌=50） |
-| 背驰 | 双指标：面积比 ≤0.9 且柱峰比 ≤1.0，或柱峰比 ≤0.9 且面积比 ≤1.0，且价格创新极值 | `divergence_rate=0.9` |
-| 一类买卖点 | 创新低/新高 + 背驰成立 | — |
-| 二类买卖点 | 一类点之后的次级别回撤不破一类极值 | `max_bs2_rate=0.9999` |
-| 三类买卖点 | **每个中枢仅判定一次**：离开笔 `bis[end_k]` 越过 ZG/ZD，且回抽笔 `bis[end_k+1]` 不回中枢 | v2.1 修复，v3 继承 |
-| 多指标确认（v3.2.0） | `checks{macd,rsi,vol,score}` 相对前一同向笔（`i-2`）：`macd` 一买/一卖=true、二/三类按背驰公式；`rsi` 买 `cur.rsi >= prev.rsi`、卖 `cur.rsi <= prev.rsi`；`vol` `cur.vol_avg <= prev.vol_avg`；`score` 为三者之和 | — |
-| 失效位与状态（v3.2.0） | `stop_price`：一/二类=信号价，三类买=中枢 ZG、三类卖=中枢 ZD；自 `raw_index+1` 起逐根扫描，买点 `low < stop`、卖点 `high > stop` 即 `status=invalidated` 并记录 `invalidated_dt`；`mfe_pct` = 截至失效或末尾的最大有利变动（买：最高/信号价−1，卖：信号价/最低−1），`bars_after` = 信号后根数 | — |
-| 信号历史统计（v3.2.0） | 固定观察窗口 `[3,5,10,20]` 根：`samples`（信号后满 h 根且价格>0）、`wins`（收益>0）、`win_rate`（%）、`avg/max/min_return`（买 `close/price−1`、卖 `price/close−1`，不计交易成本）；同时汇总 `total/buy/sell/invalidated/valid` | — |
-| 末段背驰对照 | 最后一个创新极值的下跌笔与其前一跌笔对比，供研判文字使用 | — |
+| K 线包含处理 | 相邻 K 线存在包含关系时合并；**方向由前两根非包含 K 线决定**（上→高高，下→低低），记录 `hi_idx/lo_idx` 使端点取原始 K 线真实极值 | 第 62、65 课 |
+| 分型 | 标准 K 线序列上的三根顶/底分型（中间 K 线高、低均最高/均最低） | 第 62 课 |
+| 严格笔 | 端点原始 K 线间隔 ≥4（含端点共 5 根）；顶底交替；顶高于底；同向出现更极端分型时延伸端点（忽略较小转折） | 第 62、65、77 课；`min_bi_len=4` |
+| 中枢 | 连续三笔重叠成枢：`ZG=min(高)`、`ZD=max(低)`；后续笔与 `[ZD, ZG]` 有重叠则延伸，`ZG/ZD` 不变，另记 `GG/DD` 与起止笔 | 第 17、18、20 课 |
+| 线段 | ≥3 笔（奇数）且**前三笔必须有重叠**；取与线段方向**相反**的笔为特征元素，按一般 K 线包含关系（双向包含）做非包含处理得标准特征序列（方向由前两根标准元素判定）；向上段找顶分型、向下段找底分型，终点取极值笔的前一笔。**第一种情况**：分型第一、二元素间无缺口 → `basis=fx`, `confirmed=true`；**第二种情况**：有缺口（`e0.high < e1.low` / `e0.low > e1.high`）→ 须从该极值开始的相反方向特征序列（同样严格包含处理）出现分型才确认 → `basis=fx_gap`, `confirmed=true`；数据尚未给出确认 → `basis=fx_gap`, `confirmed=false` 并停止后续划分（当下性）；原方向先创出新极值则候选不成立、继续寻找；尾部无满足两种情况的分型 → `basis=tail`, `confirmed=false`，终点取方向上最极端的同向笔终点 | 第 65、67、71、78 课 |
+| 走势类型 | 仅 1 个中枢 = 盘整；≥2 个中枢且相邻中枢**互不重叠、依次同向**（后 `ZD > 前 ZG` 为 up；后 `ZG < 前 ZD` 为 down）→ 趋势；其余（重叠=中枢扩展/方向不一致）`consolidation` | 第 17、18、20 课 |
+| 笔力度 | `metrics{amp, bars, area, peak}`：同向 MACD 柱面积、柱峰极值、幅度、跨度；`area_all` 记录区间红/绿柱合计 | 第 24、37、43 课；MACD(12, 26, 9)，EMA `adjust=False` |
+| 背驰 | 同向笔创新极值 + 面积/柱峰相对前一同向笔萎缩（`area_ratio ≤ 0.9` 且 `peak_ratio ≤ 1.0`，或 `peak_ratio ≤ 0.9` 且 `area_ratio ≤ 1.0`） | 第 24、37、43 课；`divergence_rate=0.9` 为「明显小于」的量化阈值 |
+| 一类买卖点 | 创新低/新高 + 背驰成立 | 第 17、27、43 课 |
+| 二类买卖点 | 一类点后的第一次同向回抽不破一类极值 | 第 17、21 课；`max_bs2_rate=0.9999` |
+| 三类买卖点 | **每个中枢仅判定一次**：离开笔 `bis[end_k]` 越过 ZG/ZD，且回抽笔 `bis[end_k+1]` 不回中枢 | 第 20 课（「必须是第一次」） |
+| 失效位与状态 | `stop_price`：一类买=信号低点、一类卖=信号高点；二类买=一类买低点、二类卖=一类卖高点；三类买=中枢 ZG、三类卖=中枢 ZD。自 `raw_index+1` 起逐根扫描，买点 `low < stop_price`、卖点 `high > stop_price` 即 `status=invalidated` 并记录 `invalidated_dt`；否则 `valid` | 由第 17/20/21 课定义直接推出 |
+| 末段背驰对照 | 最后一个创新极值的下跌笔与其前一跌笔对比，供研判文字使用 | 第 24、43 课 |
 
-数值细节：所有价格/比率按「定点十进制格式化再解析」做 round-half-even，与 CPython `round(x, n)` 一致（例如 `(60.6+54.91)/2 = 57.755` 二进制真值略小于 .755 → `57.75`，而不是先乘后舍入得到的 `57.76`）；测试 `round_matches_python` 用 CPython 实测值标定。v3.2.0 在 v3.1.0 基础上仅**新增**字段（`segs` / `trend` / `rsi` / `signal_stats`，`metrics.rsi|vol|vol_avg`，`bsp.checks|stop_price|status|invalidated_dt|mfe_pct|bars_after`），既有字段（分型/笔/中枢/买卖点列表/背驰）数值与 v3.1.0 逐字段一致，仅 `engine_version` 变化。
+数值细节：所有价格/比率按「定点十进制格式化再解析」做 round-half-even，与 CPython `round(x, n)` 一致（例如 `(60.6+54.91)/2 = 57.755` 二进制真值略小于 .755 → `57.75`，而不是先乘后舍入得到的 `57.76`）；测试 `round_matches_python` 用 CPython 实测值标定。v4.0.0 相对 v3.2.0：**移除** `metrics.rsi/vol/vol_avg`、`bsp.checks/mfe_pct/bars_after`、`Analysis.rsi/signal_stats`、WASM `rsi_series`；**重做** `segs` 判定（第二种情况缺口须反向分型确认、三笔须重叠）、`trend.kind` 判定（互不重叠且依次同向才为趋势）、`bsp.stop_price/status/invalidated_dt`（按买卖点类型取失效位）；笔/中枢/背驰/MACD 数值与 v3.1.0 一致。
 
 ---
 
-## 五、样本结果（长鑫科技 688825，2026-12-18 快照，引擎 v3.2.0）
+## 五、样本结果（长鑫科技 688825，2026-12-18 快照，引擎 v4.0.0）
 
-| 周期 | 原始/合并 K 线 | 分型 | 笔 | 中枢 | 线段 | 走势 | 买卖点 | 末段背驰 |
+| 周期 | 原始/合并 K 线 | 分型 | 笔 | 中枢 | 线段 | 走势类型 | 买卖点 | 末段背驰 |
 |---|---|---|---|---|---|---|---|---|
-| 日线 | 99 / 77 | 34 | 10 | 2 | 1：down 0~8（60.60→32.17，−46.9%，`tail`） | `downtrend`（2 中枢，`leg` down −22.67%，收盘 `inside` 最近中枢 +1.90%） | 2（三卖 11-04 @44.14、一买 11-26 @32.17） | 底背驰成立：面积比 0.07、柱峰比 0.20 |
-| 30 分钟 | 256 / 190 | 105 | 22 | 3 | 2：down 0~8（44.04→33.01，`fx` 已确认）、up 9~15（33.01→42.46，`tail`） | `uptrend`（3 中枢，`leg` down −4.88%、up +2.84%，收盘 `above` 最近中枢 +4.44%） | 6（三卖 11-19 @38.00、一买 11-23 @33.61、三买 12-01 @39.08、一买 12-07 @37.88、二买 12-14 @39.63、三买 12-17 @40.32） | 不成立：面积比 1.40、柱峰比 1.08 |
+| 日线 | 99 / 77 | 34 | 10 | 2 | 1：down 笔0~8（60.60→32.17，−46.9%，`tail` 未确认） | `downtrend`（2 中枢，leg down −22.67%，收盘 `inside` 最近中枢 +1.90%） | 2（三卖 11-04 @44.14、一买 11-26 @32.17） | 底背驰成立：面积比 0.07、柱峰比 0.20 |
+| 30 分钟 | 256 / 190 | 105 | 22 | 3 | 1：down 笔0~8（44.04→33.01，−25.1%，`fx_gap` 待确认） | `consolidation`（3 中枢，legs down −4.88%、up +2.84%，收盘 `above` 最近中枢 +4.44%） | 6（三卖 11-19 @38.00、一买 11-23 @33.61、三买 12-01 @39.08、一买 12-07 @37.88、二买 12-14 @39.63、三买 12-17 @40.32） | 不成立：面积比 1.40、柱峰比 1.08 |
 
-日线中枢：`中枢1 ZG 60.60 / ZD 54.91（GG 61.80 / DD 38.75）`、`中枢2 ZG 42.46 / ZD 38.75（GG 44.14 / DD 32.17）`。日线 `rsi=55.26`，买卖点均 `valid`（三卖失效位 54.91、`mfe_pct=37.21`；一买失效位=32.17 即信号低点、`mfe_pct=31.99`），确认度 `score` 分别 1/3 与 2/3；`signal_stats`：2 条信号（买 1 / 卖 1，失效 0 / 有效 2），持有 3/5/10/20 根样本 2/2/2/1 全部为正收益（均值 +16.22% / +13.23% / +24.68% / +11.89%）。30 分钟 `rsi=65.21`，6 条信号中 5 条 `invalidated`（如三卖 11-19 失效于 11-30 15:00、三买 12-01 失效于 12-07 10:00），仅 12-17 三买 @40.32（失效位 40.17）仍 `valid`；`signal_stats`：买 5 / 卖 1，失效 5 / 有效 1，持有 3/5/10/20 根胜率 100% / 100% / 80% / 100%。完整输出见 `examples/*.expected.json`。
+日线中枢：`中枢1 ZG 60.60 / ZD 54.91（GG 61.80 / DD 38.75）`、`中枢2 ZG 42.46 / ZD 38.75（GG 44.14 / DD 32.17）`。日线 2 条买卖点均 `valid`：三卖 11-04 @44.14（失效位 54.91，未升破）、一买 11-26 @32.17（失效位 32.17 即信号低点，未再创新低）。30 分钟 6 条买卖点中 4 条 `invalidated`（三卖 11-19 @38.00 失效于 11-30 15:00、一买 11-23 @33.61 失效于 11-25 15:00、三买 12-01 @39.08 失效于 12-07 10:00、一买 12-07 @37.88 失效于 12-08 10:00），2 条 `valid`（二买 12-14 @39.63 失效位=一买低点 37.88、三买 12-17 @40.32 失效位=中枢 ZG 40.17）。完整输出见 `examples/*.expected.json`。
 
-> v3.2.0 相对 v3.1.0 仅**新增**上述字段；v3.1.0 的笔/中枢/背驰/买卖点列表等既有字段逐字段不变。`invalidated` 是按固定失效位机械判定的「结构失效」，并非对历史买卖点的事后删除。
+> 线段 `tail` / `fx_gap` 待确认与走势类型 `consolidation` 都是原文「当下性」的直接结果：数据尚未给出第 67 课第二种情况的确认分型、或中枢互不重叠依次同向的条件，引擎不强行补全。`invalidated` 是按原文定义推出的失效位机械判定，并非对历史买卖点的删除。原文数值阈值以外的参数（`min_bi_len` / `divergence_rate` / `max_bs2_rate`）均为工程离散化，可调。
 
 ---
 
@@ -314,14 +316,15 @@ python3 $S/scripts/verify_render.py report.html --screenshot check.png
 
 ## 七、与开源实现的对照
 
-| 项目 | 借鉴点 | 本仓库的处理 |
-|---|---|---|
-| [Vespa314/chan.py](https://github.com/Vespa314/chan.py) | 严格笔 `check_fx_valid=strict`、`end_is_peak`、BSPointList（`divergence_rate` / `max_bs2_rate` / `bs1_peak` / `bsp2_follow_1` / `bsp3_follow_1`）、`macd_algo=peak` 柱峰口径；**v3.2.0**：线段 `SegListChan/EigenFX` 特征序列分型（`exclude_included=True`、`elem_peak_bi`、`fx_gap`）、多指标背驰（MACD/RSI/量能）、`bi_fx_check` 类确认思想 | 笔/中枢/背驰/买卖点逐条对齐；线段按「特征序列分型法」简化移植（不引入 `bi_fx_check` 的复合校验与区间套/多级别联立）；引擎自包含，便于嵌入任意 Rust / Python / Node / 浏览器环境 |
-| [yijixiuxin/chanlun-pro](https://github.com/yijixiuxin/chanlun-pro) | 逐 Bar 增量计算、多周期、买卖点状态追踪与回放/回测平台 | 仅借鉴「信号状态可追踪」思想，落地为**无状态批处理**下的 `status/invalidated_dt/mfe_pct` 与 `signal_stats`；不引入其行情网关、推送、交易执行与回放框架（核心逻辑闭源） |
-| [waditu/czsc](https://github.com/waditu/czsc) | `CZSC / RawBar / Freq` 数据模型、信号函数体系（200+）、`CzscTrader` / `WeightBacktest` | 借鉴「信号函数 + 前向评估」思路，落地为 `signal_stats`（固定视界 3/5/10/20 根收益统计）；不引入交易框架与信号 DSL；1.0.3 仅用于外部交叉验证（新版已拆分 `czsc.signals`，不再作为运行时依赖） |
-| 其他（`ikkez/chanlun-engine-skill` 等） | 信号自带失效价位、操作判定四态 | 落地为 `stop_price` / `status` / `invalidated_dt` |
+v4.0.0 起**口径以缠论原文为唯一依据**，下列开源仓库仅用于早期 v3.2.0 的字段形态/工程结构参考，不属于规则依据：
 
-已知差异：笔与买卖点属「流派口径」问题，端点极值与 chan.py 的严格笔结果一致，个别次级别 BSP 会因中枢延伸规则细节不同而不同；线段仅按特征序列分型判定，未叠加 chan.py 的 `bi_fx_check` 与多级别联立，尾部未成段以 `basis=tail` 显式标注而非强行补全。
+| 项目 | 早期参考点（v3.2.0） | 本仓库的处理 |
+|---|---|---|
+| [Vespa314/chan.py](https://github.com/Vespa314/chan.py) | 严格笔 `check_fx_valid=strict`、`end_is_peak`、BSPointList（`divergence_rate` / `max_bs2_rate`）、`macd_algo=peak` 柱峰口径 | 笔/中枢/背驰/买卖点与原文第 17/18/20/21/24/37/43/62/65/77 课一致；柱峰作为面积比较的辅助离散量保留，其余多指标与 `bi_fx_check` 复合校验不引入 |
+| [yijixiuxin/chanlun-pro](https://github.com/yijixiuxin/chanlun-pro) | 买卖点状态追踪思想 | 落地为 `stop_price` / `status` / `invalidated_dt`，规则由原文第 17/20/21 课定义推出，不做回测框架 |
+| [waditu/czsc](https://github.com/waditu/czsc) | 数据模型与信号函数体系 | v4.0.0 移除无原文依据的 `signal_stats` 前向收益统计；引擎自包含，无运行时依赖 |
+
+已知差异：笔与买卖点属「流派口径」问题，本引擎一律取原文定义（第 62/65/77 课严格笔、第 67/78 课线段两种情况的当下确认），不再对齐任何第三方库的实现细节；原文只给定性表述处用可调参数离散化并在 `docs/chan_original_basis.md` 标注。
 
 ---
 
@@ -329,7 +332,8 @@ python3 $S/scripts/verify_render.py report.html --screenshot check.png
 
 | 版本 | 变更 |
 |---|---|
-| **v3.2.0** | **结构补全（参考 chan.py / chanlun-pro / czsc）**：新增 `segs[]` 线段（特征序列分型法，`fx/fx_gap/tail`）、`trend` 走势定位（中枢关系 `up/down/overlap` → `uptrend/downtrend/consolidation`）、`metrics.rsi|vol|vol_avg`（RSI14 + 量能）、`bsp.checks|stop_price|status|invalidated_dt|mfe_pct|bars_after`（多指标确认度 + 失效位与状态）、`rsi` 与 `signal_stats`（前向 3/5/10/20 根胜率/收益）；WASM 增 `rsi_series`；全部为新增字段，v3.1.0 既有字段逐字段不变 |
+| **v4.0.0** | **口径回归缠论原文**（《教你炒股票》108 课，逐条见 `docs/chan_original_basis.md`）：**移除**无原文依据字段 `metrics.rsi/vol/vol_avg`、`bsp.checks/mfe_pct/bars_after`、`Analysis.rsi/signal_stats`、WASM `rsi_series`；**重做线段**（第 65/67/71/78 课：三笔须重叠、特征序列双向包含处理、第二种情况缺口须反向特征序列分型确认、待确认/不成立/尾部 `tail`）；**重做走势类型**（第 17/18/20 课：仅 1 中枢盘整、≥2 依次同向且互不重叠为趋势、其余 `consolidation`）；**失效位与状态由原文定义推出**（一类=信号极值、二类=一类极值、三类=ZG/ZD）；新增原文规则单测 |
+| **v3.2.0** | 结构补全（参考开源库，已被 v4.0.0 部分移除/重做）：`segs[]`、`trend`、`metrics.rsi/vol/vol_avg`、`bsp.checks/stop_price/status/invalidated_dt/mfe_pct/bars_after`、`rsi`、`signal_stats`、WASM `rsi_series` |
 | **v3.1.0** | **三端同源 + 站点迁移 WASM + npm 多平台**：新增 `crates/chanlun-wasm`（wasm-bindgen，`--target web`）与 `scripts/build-wasm.sh`，在线站点 `chanlun-studio` 由内置 JS 引擎切换为 Rust/WASM 实时计算；npm 包更名为 `@chanlun/engine` 并拆分 6 个平台子包（`@chanlun/engine-<abi>`，`napi` CLI 构建 + `scripts/pack-npm.mjs` 打包 + CI 矩阵）；`chanlun-core` 算法不变，与 v3.0.0 逐字段一致 |
 | **v3.0.0** | **双引擎合并为单一 Rust 核心**：`chanlun-core` 实现全部算法，PyO3 提供 Python 接口 `chanlun_rs`、napi-rs 提供 TypeScript/Node 接口；移除 Python/JS 两套重复实现；新增 Rust CLI、`scripts/build-bindings.sh`、三语言回归与类型检查；算法与 v2.1 逐字段一致 |
 | **v2.1** | 三类买卖点唯一化：每个中枢仅在「离开后的首次回抽」判定一次，消除同一中枢重复三买/三卖；Python 与 JS 同步，新增唯一性回归校验 |
@@ -338,7 +342,7 @@ python3 $S/scripts/verify_render.py report.html --screenshot check.png
 
 v2.1 及更早的 Python（`chan_engine.py` 纯 Python 版）与 JavaScript（`chan.js`）实现已从主分支移除，可在 git 历史 / tag `v2.1.0` 查看。详见 [CHANGELOG.md](./CHANGELOG.md)。
 
-**平台与发布说明**：`@chanlun/engine` 的 6 个平台子包（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）由 CI 矩阵构建，随 Release v3.2.0 以 tgz 提供；配置 `NPM_TOKEN` 后由 CI 自动发布到 npm（先子包后主包）。WASM 产物与平台无关，浏览器与 Node 22 通用（`chanlun-wasm-3.2.0.tar.gz`）；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
+**平台与发布说明**：`@chanlun/engine` 的 6 个平台子包（`darwin-arm64` / `darwin-x64` / `linux-x64-gnu` / `linux-x64-musl` / `linux-arm64-gnu` / `win32-x64-msvc`）由 CI 矩阵构建，随 Release v4.0.0 以 tgz 提供；配置 `NPM_TOKEN` 后由 CI 自动发布到 npm（先子包后主包）。WASM 产物与平台无关，浏览器与 Node 22 通用（`chanlun-wasm-4.0.0.tar.gz`）；Python wheel 的 Release 附件预编译为 `macOS arm64 / CPython 3.13`，其他平台用源码构建（`pip install ./crates/chanlun-py`，需 Rust 工具链 + maturin）。
 
 ---
 

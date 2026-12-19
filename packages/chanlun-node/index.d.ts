@@ -1,7 +1,8 @@
 /**
- * @chanlun/engine · 缠论结构引擎 TypeScript 类型声明（v3.2.0）
+ * @chanlun/engine · 缠论结构引擎 TypeScript 类型声明（v4.0.0）
  *
  * 输出字段统一 snake_case，与 Rust 核心 / Python 接口 / examples/*.expected.json 一致。
+ * 口径以《教你炒股票 108 课》原文为依据（规则与课号对照见仓库 docs/chan_original_basis.md）。
  */
 
 /** 输入 K 线（date 支持 "YYYY-MM-DD" 或 "YYYY-MM-DD HH:MM"，ISO 格式） */
@@ -51,21 +52,6 @@ export interface Metrics {
   /** 同向柱峰极值 */
   peak: number;
   area_all: AreaAll;
-  /** 笔区间内 RSI14 极值（上升笔取最高、下跌笔取最低） */
-  rsi: number;
-  /** 笔区间成交量合计（无 volume 列时为 0） */
-  vol: number;
-  /** 笔区间平均每根成交量 */
-  vol_avg: number;
-}
-
-/** 买卖点多指标确认（相对前一同向笔，v3.2） */
-export interface Checks {
-  macd: boolean;
-  rsi: boolean;
-  vol: boolean;
-  /** 成立项数 0..3 */
-  score: number;
 }
 
 /** 严格笔 */
@@ -117,21 +103,18 @@ export interface Bsp {
   detail: string;
   /** 是否已被后续笔确认（bi_idx < 最后一笔） */
   confirmed: boolean;
-  /** 多指标确认（MACD / RSI / 量能，v3.2） */
-  checks: Checks;
-  /** 失效价位：1/2 类为信号极值，3 类买点为中枢 ZG、3 类卖点为中枢 ZD（v3.2） */
+  /**
+   * 失效价位（由原文买卖点定义推出）：
+   * 一类买=信号低点 / 二类买=一类买低点 / 三类买=中枢 ZG；卖点对称（信号高点 / 一类卖高点 / 中枢 ZD）
+   */
   stop_price: number;
-  /** 信号状态：后续 K 线触及失效价即 invalidated（v3.2） */
+  /** 状态：后续 K 线触发失效条件即 invalidated（原文：一买再创新低 / 二类跌破一买低点 / 三类跌破 ZG 或升破 ZD） */
   status: 'valid' | 'invalidated';
-  /** 首次触及失效价的 K 线日期，未失效为 null（v3.2） */
+  /** 首次触发失效条件的 K 线日期，未失效为 null */
   invalidated_dt: string | null;
-  /** 信号后最大有利变动（%，至失效或数据末尾；v3.2） */
-  mfe_pct: number;
-  /** 信号 K 线之后的原始 K 线根数（v3.2） */
-  bars_after: number;
 }
 
-/** 线段（特征序列分型法，v3.2） */
+/** 线段（第 65/67/71/78 课·特征序列分型法） */
 export interface Segment {
   idx: number;
   dir: 'up' | 'down';
@@ -146,11 +129,15 @@ export interface Segment {
   low: number;
   chg_pct: number;
   confirmed: boolean;
-  /** fx（无缺口分型）/ fx_gap（缺口分型待确认）/ tail（尾部未成段） */
+  /**
+   * 第 67 课两种情况：
+   * fx=第一种情况（分型第一、二元素无缺口）；fx_gap=第二种情况（有缺口，须反向特征序列分型确认，
+   * confirmed=false 表示尚未确认）；tail=尾部尚无满足两种情况的分型（未确认成段）
+   */
   basis: 'fx' | 'fx_gap' | 'tail';
 }
 
-/** 相邻中枢关系（v3.2） */
+/** 相邻中枢关系（辅助判定；中枢互不重叠且依次同向 → 趋势，见第 17/18/20 课） */
 export interface TrendLeg {
   from_zs: number;
   to_zs: number;
@@ -158,34 +145,13 @@ export interface TrendLeg {
   gap_pct: number;
 }
 
-/** 走势定位（v3.2） */
+/** 走势类型（第 17/18/20 课：单中枢=盘整；≥2 个依次同向不重叠中枢=趋势；中枢重叠=扩展归为盘整） */
 export interface Trend {
   kind: 'uptrend' | 'downtrend' | 'consolidation';
   zs_count: number;
   last_zs_pos: 'above' | 'inside' | 'below' | 'none';
   last_zs_pct: number;
   legs: TrendLeg[];
-}
-
-/** 信号历史表现（按持有 N 根 K 线，不计成本，v3.2） */
-export interface HorizonStat {
-  horizon: number;
-  samples: number;
-  wins: number;
-  win_rate: number;
-  avg_return: number;
-  max_return: number;
-  min_return: number;
-}
-
-/** 信号统计（v3.2） */
-export interface SignalStats {
-  total: number;
-  buy: number;
-  sell: number;
-  invalidated: number;
-  valid: number;
-  horizons: HorizonStat[];
 }
 
 /** 末段下跌笔背驰对照 */
@@ -255,12 +221,10 @@ export interface Analysis {
   bsp: Bsp[];
   last_div: LastDiv | null;
   macd: MacdOut;
-  rsi: number;
   div: Div | null;
-  signal_stats: SignalStats;
 }
 
-/** 引擎版本号，如 "v3.2.0" */
+/** 引擎版本号，如 "v4.0.0" */
 export function version(): string;
 
 /**

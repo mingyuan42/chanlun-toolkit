@@ -2,6 +2,34 @@
 
 本项目遵循语义化版本；引擎版本号同时写入 Python `analyze()` 的 `engine_version` 字段。
 
+## [v4.0.0] — 2026-12-19
+
+**口径回归缠论原文：所有实现以《教你炒股票》108 课原文为依据或由原文定义推出（逐条溯源见 [`docs/chan_original_basis.md`](./docs/chan_original_basis.md)）。移除 v3.2.0 中无原文依据的指标与统计，按原文重做线段、走势类型、买卖点失效位与状态。**
+
+### 移除（无原文依据）
+- `bis[].metrics.rsi` / `metrics.vol` / `metrics.vol_avg`、`Analysis.rsi`、WASM `rsi_series`、`pub fn rsi`（108 课原文未使用 RSI；原文仅以 MACD 辅助背驰，第 24 课）
+- `bsp[].checks{macd,rsi,vol,score}` 多指标确认框架（背驰本身已由第 24/37/43 课的 MACD 面积定义）
+- `bsp[].mfe_pct` / `bars_after`（交易绩效统计，非缠论结构概念）
+- `Analysis.signal_stats`（`SignalStats` / `HorizonStat` 前向 3/5/10/20 根胜率/收益统计）
+
+### 重做（按原文）
+- **线段 `segs[]`**（第 65/67/71/78 课）：
+  - 成段前提：≥3 笔（奇数）且**前三笔必须有重叠**（第 65 课）
+  - 特征序列：取与线段方向相反的笔，按**一般 K 线包含关系（双向包含）**做非包含处理（第 67 课「如同一般 K 线图中找分型的方法……也可以对此进行非包含处理」），方向由前两根标准元素判定
+  - 第一种情况（无缺口）→ `basis="fx"`, `confirmed=true`；第二种情况（有缺口）→ 须**从极值开始的相反方向特征序列出现分型**（同样严格包含处理）才确认 → `basis="fx_gap"`, `confirmed=true`；数据尚不足 → `basis="fx_gap"`, `confirmed=false` 并停止后续划分（第 67/78 课当下性）；原方向先创新极值则候选不成立继续寻找
+  - 尾部无满足两种情况的分型 → `basis="tail"`, `confirmed=false`，终点取方向上最极端同向笔终点
+- **走势类型 `trend.kind`**（第 17/18/20 课）：仅 1 个中枢 = 盘整；≥2 个中枢且**相邻中枢互不重叠、依次同向**（后 `ZD > 前 ZG` 为 up；后 `ZG < 前 ZD` 为 down）为 `uptrend`/`downtrend`；其余（重叠=中枢扩展、方向不一致）为 `consolidation`
+- **买卖点失效位与状态**（由第 17/20/21 课定义推出）：`stop_price` 一类买/卖=信号极值；二类买/卖=一类极值（二类以「不破一类极值」为前提）；三类买=中枢 ZG / 三类卖=中枢 ZD（第 20 课定理）；`invalidated` 由后续 K 线跌破/升破触发并记 `invalidated_dt`
+
+### 测试与文档
+- `chanlun-core` 新增原文规则单测：`segment_rules_original_text`、`trend_follows_lesson_17_18`、`bsp_invalidation_follows_original_definitions`；`golden.rs` 改为断言 v4 不变量（`basis/confirmed` 规则、`trend.legs` 与 `kind` 一致、`stop_price>0`、`status` 与 `invalidated_dt` 一致）
+- 四端测试（Python / Node / WASM / TS）断言已移除字段不存在、新增/重做字段满足原文不变量；黄金样本重生成
+- 新增 `docs/chan_original_basis.md`（课号 → 原文 → 实现，含参数离散化说明）；README、各子包 README、Skill 文档同步
+
+### 样本结果变化（长鑫科技 688825）
+- 日线：`segs` 1 段 down 0~8 `tail` 未确认；`trend` `downtrend`；3 条买卖点 → 2 条（三卖 11-04 @44.14、一买 11-26 @32.17），均 `valid`
+- 30 分钟：`segs` 1 段 down 0~8 `fx_gap` 待确认（反向特征序列尚未成底分型）；`trend` `consolidation`；6 条买卖点中 4 条 `invalidated`、2 条 `valid`（二买 12-14 @39.63 失效位 37.88、三买 12-17 @40.32 失效位 40.17）
+
 ## [v3.2.0] — 2026-12-19
 
 **结构补全：参考 chan.py / chanlun-pro / czsc 与 GitHub 缠论生态，新增线段、走势定位、RSI 与量能、买卖点确认度/失效位/状态、信号历史统计。** 全部为**新增字段**，v3.1.0 的分型/笔/中枢/背驰/买卖点列表等既有字段逐字段不变（仅 `engine_version` 变为 `v3.2.0`）。

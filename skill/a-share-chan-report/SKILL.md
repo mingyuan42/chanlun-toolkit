@@ -21,7 +21,7 @@ agent_created: true
 ## 前置依赖
 
 1. **金融数据 MCP**（必需）：优先 `tdx-connector`（tdx_lookup_stock / tdx_kline）取数；`westock-mcp`（data_search / data_profile）做标的核对与背景补充。这两个连接器在会话中应已连接。
-2. **Python 环境**：pandas（报告脚本用）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-3.2.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
+2. **Python 环境**：pandas（报告脚本用）+ 引擎扩展 `chanlun_rs`（Rust 引擎的 Python 接口）。安装：在 chanlun-toolkit 仓库执行 `pip install ./crates/chanlun-py`（需 Rust 工具链），或 `pip install chanlun_rs-4.0.0-*.whl`（Release 附件）。无需 czsc（新版已拆分 `czsc.signals`，官方脚本不可依赖）。若 import 失败，`chan_engine.py` 会给出安装提示。
 3. **node**（JS 语法自检）、**playwright-cli**（渲染验证）；缺失时分别降级为人工核验 / 跳过截图，但需在回复中说明。
 
 ## 工作流（按顺序执行）
@@ -46,15 +46,13 @@ agent_created: true
 python3 <skill>/scripts/chan_engine.py <csv> --label "<名称>(<代码>)" --json <analysis.json>
 ```
 
-引擎（v3.2.0 = Rust 核心；在 v3.1.0 基础上仅新增字段，既有笔/中枢/背驰/买卖点列表逐字段不变；对齐开源库 chan.py / chanlun-pro / czsc）输出：合并 K 线数、分型数、**严格笔**序列（跨度为原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（同向 MACD 柱面积/柱峰/幅度/跨度 + 区间 RSI14 极值与成交量）、**背驰**（双指标：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
+引擎（v4.0.0 = Rust 核心，**所有规则以《教你炒股票》108 课原文为依据或由原文定义推出**，逐条溯源见仓库 `docs/chan_original_basis.md`）输出：合并 K 线数、分型数、**严格笔**序列（第 62/65/77 课：端点原始 K 线间隔≥4 根、顶底交替、同向更极端则延伸端点、端点为区间真实极值）、**中枢**（第 17/18/20 课：三笔重叠成枢，后续笔与 [ZD,ZG] 重叠则延伸，附 GG/DD）、**笔力度指标**（第 24 课：同向 MACD 柱面积/柱峰/幅度/跨度）、**背驰**（第 24/37/43 课：面积比 + 柱峰比，阈值 0.9）、**形态学买卖点**（第 17/18/20/21 课：一类=创新极值且背驰；二类=一类后回撤不破前极值；三类=离开中枢后回抽不回中枢，每中枢仅一次），以及 `last_div`（末段下跌笔 vs 前一跌笔的背驰对照）与 `div`（末笔 vs 前一同向笔）。
 
-v3.2.0 新增字段（叙事可直接引用，口径见 `references/chan_rules.md`）：
-- **线段 `segs[]`**：特征序列分型法（`dir`、`start_bi~end_bi`、起止价与幅度、`basis=fx/fx_gap/tail`、`confirmed`）；`tail` 表示尾部尚未成段。
-- **走势定位 `trend`**：`kind`（`uptrend/downtrend/consolidation`）、中枢间 `legs`（`up/down/overlap` + `gap_pct`）、收盘相对最近中枢的 `last_zs_pos`（`above/inside/below`）与 `last_zs_pct`。
-- **多指标确认 `bsp[].checks`**：`{macd, rsi, vol, score}`（0–3 分，辅助判断信号质量，不改写买卖点本身）。
-- **失效位与状态**：`stop_price`（一/二类=信号价，三类买=ZG、三类卖=ZD）、`status`（`valid`/`invalidated`）、`invalidated_dt`、`mfe_pct`（信号后最大有利变动 %）、`bars_after`。叙事中「已失效」必须以 `status=invalidated` 为据，引用失效位与失效时间。
-- **信号历史统计 `signal_stats`**：总数/买/卖/失效/有效 + 持有 3/5/10/20 根的样本数、胜率、均值/最大/最小收益（样本内统计，不计成本，不等于收益承诺）。
-- **`rsi`**：末根 RSI14。
+v4.0.0 原文口径字段（叙事可直接引用，口径见 `references/chan_rules.md`）：
+- **线段 `segs[]`**（第 65/67/71/78 课）：≥3 笔且前三笔有重叠；特征序列按一般 K 线包含关系非包含处理；`basis=fx`（第一种情况：无缺口，已确认）、`fx_gap`（第二种情况：有缺口，须反向特征序列出现分型——`confirmed=false` 即待确认）、`tail`（尾部尚未出现符合两种情况的分型，未确认）。
+- **走势类型 `trend`**（第 17/18/20 课）：`kind=uptrend`（≥2 中枢依次向上且互不重叠）/ `downtrend`（依次向下且互不重叠）/ `consolidation`（仅 1 中枢=盘整、中枢重叠=扩展、方向不一致）；`legs`（相邻中枢 `up/down/overlap` + `gap_pct`）、`last_zs_pos`（收盘相对最近中枢 `above/inside/below`）与 `last_zs_pct`。
+- **失效位与状态**（由原文定义推出）：`stop_price`（一类=信号极值，二类=一类极值，三类买=中枢 ZG、三类卖=中枢 ZD）、`status`（`valid`/`invalidated`）、`invalidated_dt`。叙事中「已失效」必须以 `status=invalidated` 为据，引用失效位与失效时间。
+- 引擎**不包含** RSI、成交量指标、多指标确认 `checks`、信号收益统计 `signal_stats`（原文未使用，v4.0.0 已移除）；不要引用这些字段。
 
 阅读 stdout 摘要，据此做 Step 5 的研判。**结构计算全部由引擎完成，不要手工改笔/中枢**。v2.1 相对旧版的关键变化：
 - 包含处理方向判定修正后极值不再丢失，笔数与中枢边界会变（如长鑫科技日线由 8 笔修正为 10 笔、补回 08-17 的 61.80 高点）；
@@ -117,7 +115,7 @@ python3 <skill>/scripts/verify_render.py <输出.html> --screenshot <check.png>
 a-share-chan-report/
 ├── SKILL.md                      # 本文件：工作流
 ├── scripts/
-│   ├── chan_engine.py            # 缠论引擎 v3 的 Python 接口封装（Rust chanlun-core / chanlun_rs；严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
+│   ├── chan_engine.py            # 缠论引擎 v4 的 Python 接口封装（Rust chanlun-core / chanlun_rs；严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
 │   ├── build_report.py           # 套模板生成 HTML + JS 自检
 │   └── verify_render.py          # 起服务 + playwright 渲染验证
 ├── assets/

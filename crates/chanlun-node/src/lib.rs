@@ -10,7 +10,7 @@ fn to_value<T: serde::Serialize>(v: &T) -> napi::Result<Value> {
     serde_json::to_value(v).map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
-/// 引擎版本号，如 "v3.2.0"
+/// 引擎版本号，如 "v4.0.0"
 #[napi]
 pub fn version() -> &'static str {
     ENGINE_VERSION

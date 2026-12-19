@@ -2,25 +2,38 @@
 //!
 //! 单一实现，供 Python（PyO3）、TypeScript/Node（napi-rs）与 WebAssembly（wasm-bindgen）三种接口复用。
 //!
-//! ## 算法口径（v3.2.0）
+//! ## 算法口径（v4.0.0 · 以《教你炒股票 108 课》原文为依据）
 //!
-//! 1. **K 线包含处理**：相邻包含合并，方向由前两根非包含 K 线判定，端点取原始 K 线真实极值；
-//! 2. **分型**：标准 K 线上的顶/底分型；
-//! 3. **严格笔**：端点原始 K 线间隔 ≥ `min_bi_len`（默认 4，含端点共 5 根）、顶底交替、同向更极端则延伸端点；
-//! 4. **线段（v3.2）**：特征序列分型法（参考 chan.py 口径简化）——以「与线段方向相反的笔」构造特征序列，
-//!    按线段方向做包含处理，三元素出现顶/底分型且至少 3 笔即成段；无缺口分型即时确认（`basis=fx`）、
-//!    第一二元素有缺口时记为 `basis=fx_gap` 且 `confirmed=false`；剩余未成段笔记 `basis=tail`；
-//! 5. **中枢**：三笔重叠成枢（`ZG=min(高)` / `ZD=max(低)`），后续笔与 `[ZD, ZG]` 有重叠则延伸，记录 `GG/DD`；
-//! 6. **笔力度与指标**：MACD 同向柱面积、柱峰极值、幅度、跨度 + RSI14 极值 + 成交量合计/均量（v3.2）；
-//! 7. **背驰**：双指标（面积比 + 柱峰比，阈值 `divergence_rate=0.9`）；
-//! 8. **形态学买卖点**：一类=创新极值+背驰；二类=一类后回抽不破前极值；三类=离开中枢后的首次回抽不回中枢
-//!    （每个中枢仅判定一次）；v3.2 为每个买卖点附带**多指标确认**（MACD / RSI / 量能，`checks.score`）、
-//!    **失效价位**（`stop_price`：1/2 类为信号极值，3 类为中枢 ZG/ZD）、**状态**（`invalidated` / `valid`）
-//!    与信号后最大有利变动 `mfe_pct`；
-//! 9. **走势定位（v3.2）**：相邻中枢关系（up/down/overlap）→ `trend.kind`（uptrend/downtrend/consolidation）
-//!    与最新收盘相对最近中枢位置；
-//! 10. **信号历史统计（v3.2）**：各买卖点按信号价到 N 根后收盘（N=3/5/10/20）的胜率、平均/最大/最小收益
-//!    （买点按上涨计、卖点按下跌计；不含交易成本）。
+//! 所有规则均直接取自缠中说禅原文，或在原文定义上做明确的离散化/笔级别近似（逐条见
+//! `docs/chan_original_basis.md`）：
+//!
+//! 1. **K 线包含处理**（第 62、65 课）：相邻包含合并；方向由前两根非包含 K 线判定（向上取高高、
+//!    向下取低低）；端点回溯到原始 K 线真实极值；
+//! 2. **分型**（第 62 课）：标准 K 线上的顶分型（中间 K 线高、低均最高）与底分型（均最低）；
+//! 3. **严格笔**（第 62、65、77 课）：相邻顶底构成一笔；顶底分型之间至少有一根不属于两分型的 K 线、
+//!    且顶高于底（向下笔反之）——实现为端点原始 K 线间隔 ≥ `min_bi_len`（默认 4）、顶底交替、
+//!    同向更极端延伸端点；
+//! 4. **线段**（第 65、67、71、78 课）：线段至少三笔且前三笔必须有重叠；以与线段方向相反的笔构造
+//!    特征序列，按一般 K 线非包含处理得标准特征序列；向上段只考察顶分型、向下段只考察底分型：
+//!    - 第一种情况：分型第一、二元素间**无缺口** → 线段在该分型极值处结束（`basis=fx`）；
+//!    - 第二种情况：有缺口 → 须「从该极值开始的相反方向特征序列」出现分型（不分第一二种情况）
+//!      才确认结束（`basis=fx_gap`, `confirmed=true`）；尚未确认时 `basis=fx_gap`, `confirmed=false`；
+//!    - 尾部尚无确认终点记 `basis=tail`, `confirmed=false`；线段破坏的充要条件是被另一线段破坏；
+//! 5. **中枢**（第 17、18、20 课）：连续三笔（笔级别近似「三个连续次级别走势类型」）重叠成枢
+//!    `ZG=min(高)` / `ZD=max(低)`；后续笔与 `[ZD, ZG]` 有重叠则延伸，记录 `GG/DD`；
+//! 6. **笔力度**（第 24 课 MACD 辅助）：同向 MACD 柱面积、柱峰极值、幅度、跨度（不含 RSI/成交量等
+//!    原文未使用的指标）；
+//! 7. **背驰**（第 24、37、43 课）：比较前一同向笔（笔级别近似原文 A、C 段），C 段创新高/新低且
+//!    MACD 柱面积、柱峰萎缩（阈值 `divergence_rate` 为可调参数，原文为「面积明显小于」的定性表述）；
+//! 8. **三类买卖点**（第 17、18、20、21 课）：一类=创新极值+背驰；二类=一类后次级别回抽不破一类极值；
+//!    三类=离开中枢后首次回抽不重回中枢（第 20 课「必须是第一次」→ 每中枢仅判定一次）；
+//!    每个买卖点附带**失效位与状态**（由原文定义直接推出，见下）；
+//! 9. **走势类型**（第 17、18、20 课）：只含一个中枢为盘整；至少两个依次同向且互不重叠的中枢为趋势
+//!    （上涨/下跌）；相邻中枢重叠（第 20 课中枢扩展）或方向不一致归为盘整（`consolidation`）；
+//! 10. **失效位 `stop_price` / `status`**（由原文定义推出）：一类买=信号低点（再创新低则原背驰买点被破坏）；
+//!    二类买=一类买低点（第 17、21 课：二类买点=一买后回抽不破一买低点）；三类买=中枢 ZG
+//!    （第 20 课：回试低点不跌破 ZG）；卖点对称（一类卖高点 / 二类卖一类卖高点 / 三类卖 ZD）。
+//!    后续 K 线触发即 `status=invalidated` 并记 `invalidated_dt`。
 //!
 //! 入口：[`analyze_klines`]、[`analyze_csv_str`]、[`analyze_csv`]。输出结构 [`Analysis`]，字段命名 snake_case，与
 //! `examples/*.expected.json`、Python Skill 的 narrative / build_report 链路一致。
@@ -28,7 +41,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const ENGINE_VERSION: &str = "v3.2.0";
+pub const ENGINE_VERSION: &str = "v4.0.0";
 
 /* ============================ 参数与输入 ============================ */
 
@@ -38,7 +51,8 @@ pub struct Params {
     pub divergence_rate: f64,
     /// 二类买卖点回撤比上限
     pub max_bs2_rate: f64,
-    /// 严格笔：端点原始 K 线间隔下限（含端点共 min_bi_len + 1 根）
+    /// 严格笔：端点原始 K 线间隔下限（含端点共 min_bi_len + 1 根；由第 62/65/77 课
+    /// 「顶底之间至少有一根不属于顶底分型的 K 线」离散化而来）
     pub min_bi_len: usize,
 }
 
@@ -85,15 +99,6 @@ pub struct Metrics {
     pub area: f64,
     pub peak: f64,
     pub area_all: AreaAll,
-    /// 笔区间内 RSI14 极值（上升笔取最高、下跌笔取最低）
-    #[serde(default)]
-    pub rsi: f64,
-    /// 笔区间成交量合计（无 volume 列时为 0）
-    #[serde(default)]
-    pub vol: f64,
-    /// 笔区间平均每根成交量（vol / bars）
-    #[serde(default)]
-    pub vol_avg: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,39 +140,16 @@ pub struct Bsp {
     pub raw_index: usize,
     pub detail: String,
     pub confirmed: bool,
-    /// 多指标确认（v3.2）：MACD 力度 / RSI / 量能 相对前一同向笔，`score` 为成立项数（0..3）
-    #[serde(default)]
-    pub checks: Checks,
-    /// 失效价位（v3.2）：1/2 类为信号极值，3 类买点为中枢 ZG、3 类卖点为中枢 ZD
+    /// 失效价位（由原文定义推出）：一类买=信号低点；二类买=一类买低点；三类买=中枢 ZG；
+    /// 卖点对称：一类卖=信号高点；二类卖=一类卖高点；三类卖=中枢 ZD
     #[serde(default)]
     pub stop_price: f64,
-    /// 状态（v3.2）：`invalidated`（后续 K 线触及失效价）/ `valid`
+    /// 状态（由原文定义推出）：`invalidated`=后续 K 线触发失效条件 / `valid`=未触发
     #[serde(default)]
     pub status: String,
-    /// 失效日期（首次触及失效价的 K 线日期），未失效为 null
+    /// 首次触发失效条件的 K 线日期，未失效为 null
     #[serde(default)]
     pub invalidated_dt: Option<String>,
-    /// 信号后最大有利变动（%，至失效或数据末尾；买点按最高价、卖点按最低价）
-    #[serde(default)]
-    pub mfe_pct: f64,
-    /// 信号 K 线之后的原始 K 线根数
-    #[serde(default)]
-    pub bars_after: usize,
-}
-
-/// 买卖点多指标确认（相对前一同向笔）
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Checks {
-    pub macd: bool,
-    pub rsi: bool,
-    pub vol: bool,
-    pub score: u8,
-}
-
-impl Default for Checks {
-    fn default() -> Self {
-        Self { macd: false, rsi: false, vol: false, score: 0 }
-    }
 }
 
 /// 线段（特征序列分型法）
@@ -187,9 +169,11 @@ pub struct Segment {
     pub high: f64,
     pub low: f64,
     pub chg_pct: f64,
-    /// 是否确认（特征序列分型且非尾部 / 无缺口）
+    /// 是否确认（`fx` / 经反向特征序列分型确认的 `fx_gap` 为 true；其余 false）
     pub confirmed: bool,
-    /// 判定依据：`fx`（无缺口分型）/ `fx_gap`（缺口分型待确认）/ `tail`（尾部未成段）
+    /// 判定依据（第 67 课两种情况）：`fx`=第一种情况（特征序列分型第一、二元素无缺口）；
+    /// `fx_gap`=第二种情况（有缺口，须反向特征序列出现分型确认；`confirmed=false` 表示待确认）；
+    /// `tail`=尾部尚无满足两种情况的分型（未确认成段）
     pub basis: String,
 }
 
@@ -204,10 +188,11 @@ pub struct TrendLeg {
     pub gap_pct: f64,
 }
 
-/// 走势定位（由中枢序列推导）
+/// 走势类型（第 17、18、20 课：盘整=仅一个中枢；趋势=至少两个依次同向且互不重叠的中枢，
+/// 向上为上涨、向下为下跌；中枢重叠属第 20 课中枢扩展，归为盘整）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Trend {
-    /// `uptrend` / `downtrend` / `consolidation`
+    /// `uptrend`（上涨）/ `downtrend`（下跌）/ `consolidation`（盘整或未成趋势）
     pub kind: String,
     pub zs_count: usize,
     /// 最新收盘相对最近中枢：`above` / `inside` / `below` / `none`
@@ -217,40 +202,9 @@ pub struct Trend {
     pub legs: Vec<TrendLeg>,
 }
 
-/// 信号历史表现（按持有 N 根 K 线，不计交易成本）
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HorizonStat {
-    pub horizon: usize,
-    pub samples: usize,
-    pub wins: usize,
-    /// 胜率（%）
-    pub win_rate: f64,
-    /// 平均收益（%，买点按上涨、卖点按下跌计）
-    pub avg_return: f64,
-    pub max_return: f64,
-    pub min_return: f64,
-}
-
-/// 买卖点信号统计
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SignalStats {
-    pub total: usize,
-    pub buy: usize,
-    pub sell: usize,
-    pub invalidated: usize,
-    pub valid: usize,
-    pub horizons: Vec<HorizonStat>,
-}
-
 impl Default for Trend {
     fn default() -> Self {
         Self { kind: "consolidation".to_string(), zs_count: 0, last_zs_pos: "none".to_string(), last_zs_pct: 0.0, legs: Vec::new() }
-    }
-}
-
-impl Default for SignalStats {
-    fn default() -> Self {
-        Self { total: 0, buy: 0, sell: 0, invalidated: 0, valid: 0, horizons: Vec::new() }
     }
 }
 
@@ -315,23 +269,17 @@ pub struct Analysis {
     pub merged_bars: usize,
     pub fx_count: usize,
     pub bis: Vec<Bi>,
-    /// 线段（v3.2）
+    /// 线段（第 65、67、71、78 课）
     #[serde(default)]
     pub segs: Vec<Segment>,
     pub zss: Vec<Zs>,
-    /// 走势定位（v3.2）
+    /// 走势类型（第 17、18、20 课）
     #[serde(default)]
     pub trend: Trend,
     pub bsp: Vec<Bsp>,
     pub last_div: Option<LastDiv>,
     pub macd: MacdOut,
-    /// 最新 RSI14（v3.2）
-    #[serde(default)]
-    pub rsi: f64,
     pub div: Option<Div>,
-    /// 买卖点历史表现统计（v3.2）
-    #[serde(default)]
-    pub signal_stats: SignalStats,
 }
 
 /* ============================ 内部中间结构 ============================ */
@@ -536,9 +484,6 @@ fn build_bi(mk: &[Merged], fx: &[Fx], dts: &[String], params: &Params) -> Vec<Bi
                 area: 0.0,
                 peak: 0.0,
                 area_all: AreaAll { red: 0.0, green: 0.0 },
-                rsi: 50.0,
-                vol: 0.0,
-                vol_avg: 0.0,
             },
         });
     }
@@ -588,145 +533,179 @@ fn find_zhongshu(bis: &[Bi]) -> Vec<Zs> {
     zss
 }
 
-/* ============================ 4b. 线段（特征序列分型法） ============================ */
+/* ============================ 4b. 线段（第 65/67/71/78 课·特征序列分型法） ============================ */
 
 #[derive(Debug, Clone)]
-struct EigenElem {
+struct FeatureElem {
+    /// 合并进该特征元素的原始笔索引（与线段方向相反的笔）
     bis: Vec<usize>,
     high: f64,
     low: f64,
 }
 
-fn elem_new(bis: &[Bi], idx: usize) -> EigenElem {
-    EigenElem { bis: vec![idx], high: bis[idx].high, low: bis[idx].low }
-}
-
-/// 特征序列包含处理（对应 chan.py `exclude_included=True`）：
-/// 仅「当前元素包含新笔」时并入当前元素；新笔反向包含当前元素视为 INCLUDED，另起新元素。
-fn elem_includes(e: &EigenElem, bi: &Bi) -> bool {
-    e.high >= bi.high && e.low <= bi.low
-}
-
-fn elem_merge(e: &mut EigenElem, idx: usize, bi: &Bi, up: bool) {
-    if up {
-        e.high = e.high.max(bi.high);
-        e.low = e.low.max(bi.low);
-    } else {
-        e.high = e.high.min(bi.high);
-        e.low = e.low.min(bi.low);
-    }
-    e.bis.push(idx);
-}
-
-/// 特征元素极值所在笔的前一笔（线段的终点笔）
-fn elem_peak_bi(e: &EigenElem, bis: &[Bi]) -> usize {
-    let first_dir = bis[e.bis[0]].dir.as_str();
-    let mut best = e.bis[0];
-    if first_dir == "up" {
-        let mut v = bis[best].low;
-        for &i in &e.bis {
-            if bis[i].low < v {
-                v = bis[i].low;
-                best = i;
-            }
+/// 标准特征序列（第 67 课）：以与线段方向相反的笔为特征元素，按一般 K 线包含关系做非包含处理
+/// （第 65 课：方向由前两根非包含元素判定；序列仅有 1 个元素时以该段方向作为初始方向）。
+fn standard_feature(bis: &[Bi], start: usize, seg_up: bool) -> Vec<FeatureElem> {
+    let mut elems: Vec<FeatureElem> = Vec::new();
+    let mut i = start + 1;
+    while i < bis.len() {
+        let b = &bis[i];
+        let is_feature = if seg_up { b.dir == "down" } else { b.dir == "up" };
+        if !is_feature {
+            i += 1;
+            continue;
         }
-    } else {
-        let mut v = bis[best].high;
-        for &i in &e.bis {
-            if bis[i].high > v {
-                v = bis[i].high;
-                best = i;
-            }
+        let cur = FeatureElem { bis: vec![i], high: b.high, low: b.low };
+        if elems.is_empty() {
+            elems.push(cur);
+            i += 1;
+            continue;
         }
-    }
-    best.saturating_sub(1)
-}
-
-#[derive(Debug, Clone)]
-struct EigenFx {
-    dir_up: bool,
-    ele: [Option<EigenElem>; 3],
-    lst: Vec<usize>,
-}
-
-impl EigenFx {
-    fn new(dir_up: bool) -> Self {
-        Self { dir_up, ele: [None, None, None], lst: Vec::new() }
-    }
-
-    fn clear(&mut self) {
-        self.ele = [None, None, None];
-        self.lst.clear();
-    }
-
-    /// 去掉首元素后重放（与 chan.py EigenFX.reset 同思路）
-    fn reset(&mut self, bis: &[Bi]) -> Option<(usize, bool)> {
-        let replay: Vec<usize> = self.lst[1..].to_vec();
-        self.clear();
-        for idx in replay {
-            if let Some(r) = self.add(idx, bis) {
-                return Some(r);
-            }
+        let last = elems.last().unwrap();
+        // 一般 K 线包含关系（双向包含，等价于包含处理中的相邻合并）
+        let contained = (cur.high >= last.high && cur.low <= last.low)
+            || (cur.high <= last.high && cur.low >= last.low);
+        if !contained {
+            elems.push(cur);
+            i += 1;
+            continue;
         }
-        None
-    }
-
-    /// 送入一笔（与线段同向的笔忽略）；特征序列出现分型时返回 (终点笔索引, 是否有缺口)
-    fn add(&mut self, idx: usize, bis: &[Bi]) -> Option<(usize, bool)> {
-        let bi = &bis[idx];
-        let same_dir = (self.dir_up && bi.dir == "up") || (!self.dir_up && bi.dir == "down");
-        if same_dir {
-            return None;
-        }
-        self.lst.push(idx);
-        if self.ele[0].is_none() {
-            self.ele[0] = Some(elem_new(bis, idx));
-            return None;
-        }
-        if self.ele[1].is_none() {
-            let inc = elem_includes(self.ele[0].as_ref().unwrap(), bi);
-            if inc {
-                let e0 = self.ele[0].as_mut().unwrap();
-                elem_merge(e0, idx, bi, self.dir_up);
-            } else {
-                let e0 = self.ele[0].as_ref().unwrap();
-                let impossible = if self.dir_up { bi.high < e0.high } else { bi.low > e0.low };
-                self.ele[1] = Some(elem_new(bis, idx));
-                if impossible {
-                    return self.reset(bis);
-                }
-            }
-            return None;
-        }
-        let inc = elem_includes(self.ele[1].as_ref().unwrap(), bi);
-        if inc {
-            let e1 = self.ele[1].as_mut().unwrap();
-            elem_merge(e1, idx, bi, self.dir_up);
-            return None;
-        }
-        self.ele[2] = Some(elem_new(bis, idx));
-        let (fx, gap) = {
-            let e0 = self.ele[0].as_ref().unwrap();
-            let e1 = self.ele[1].as_ref().unwrap();
-            let e2 = self.ele[2].as_ref().unwrap();
-            // 与 chan.py 特征序列（exclude_included=True）同一分型规则：
-            // 顶：pre.high < mid.high 且 next.high <= mid.high 且 next.low < mid.low（缺口：pre.high < mid.low）
-            // 底：next.high > mid.high 且 pre.low > mid.low 且 next.low >= mid.low（缺口：pre.low > mid.high）
-            if e0.high < e1.high && e2.high <= e1.high && e2.low < e1.low {
-                ("top", e0.high < e1.low)
-            } else if e2.high > e1.high && e0.low > e1.low && e2.low >= e1.low {
-                ("bottom", e0.low > e1.high)
-            } else {
-                ("none", false)
-            }
+        let up = if elems.len() >= 2 {
+            let p = &elems[elems.len() - 2];
+            last.high > p.high || (last.high == p.high && last.low > p.low)
+        } else {
+            seg_up
         };
-        let want = if self.dir_up { "top" } else { "bottom" };
-        if fx == want {
-            let end_bi = elem_peak_bi(self.ele[1].as_ref().unwrap(), bis);
-            return Some((end_bi, gap));
-        }
-        self.reset(bis)
+        let (nh, nl) = if up {
+            (last.high.max(cur.high), last.low.max(cur.low))
+        } else {
+            (last.high.min(cur.high), last.low.min(cur.low))
+        };
+        let mut merged_bis = last.bis.clone();
+        merged_bis.extend(cur.bis);
+        let n = elems.len();
+        elems[n - 1] = FeatureElem { bis: merged_bis, high: nh, low: nl };
+        i += 1;
     }
+    elems
+}
+
+/// 顶分型（第 62 课定义：中间元素高点最高、低点也最高）
+fn is_top_fx(e0: &FeatureElem, e1: &FeatureElem, e2: &FeatureElem) -> bool {
+    e1.high > e0.high && e1.high > e2.high && e1.low > e0.low && e1.low > e2.low
+}
+
+/// 底分型（对称：中间元素低点最低、高点也最低）
+fn is_bottom_fx(e0: &FeatureElem, e1: &FeatureElem, e2: &FeatureElem) -> bool {
+    e1.low < e0.low && e1.low < e2.low && e1.high < e0.high && e1.high < e2.high
+}
+
+/// 分型极值对应的线段终点笔：特征元素（与线段反向的笔）极值笔的前一笔（与线段同向）
+fn elem_end_bi(e: &FeatureElem, bis: &[Bi], seg_up: bool) -> usize {
+    let best = if seg_up {
+        *e.bis.iter().max_by(|&&a, &&b| bis[a].high.partial_cmp(&bis[b].high).unwrap()).unwrap()
+    } else {
+        *e.bis.iter().min_by(|&&a, &&b| bis[a].low.partial_cmp(&bis[b].low).unwrap()).unwrap()
+    };
+    best - 1
+}
+
+/// 在标准特征序列中找第一个满足条件的分型（up 段找顶分型、down 段找底分型），
+/// 返回 (终点笔索引, 是否有缺口)。第 67 课：第一、二元素间无重合区间即缺口。
+fn find_feature_fx(bis: &[Bi], start: usize, seg_up: bool, skip_end: usize) -> Option<(usize, bool)> {
+    let elems = standard_feature(bis, start, seg_up);
+    for k in 2..elems.len() {
+        let (e0, e1, e2) = (&elems[k - 2], &elems[k - 1], &elems[k]);
+        let ok = if seg_up { is_top_fx(e0, e1, e2) } else { is_bottom_fx(e0, e1, e2) };
+        if !ok {
+            continue;
+        }
+        let end = elem_end_bi(e1, bis, seg_up);
+        if end < start + 2 || end <= skip_end {
+            continue;
+        }
+        let gap = if seg_up { e0.high < e1.low } else { e0.low > e1.high };
+        return Some((end, gap));
+    }
+    None
+}
+
+#[derive(Debug, PartialEq)]
+enum Confirm {
+    Confirmed,
+    Pending,
+    Invalid,
+}
+
+/// 第 67 课第二种情况：从分型极值开始的相反方向序列，其特征序列出现分型（不分第一二种情况）。
+/// 第 78 课：第二特征序列须严格按包含关系处理。若原方向先创出新极值，则候选分型不成立（Invalid）。
+fn reverse_feature_confirmed(bis: &[Bi], end_bi: usize, seg_up: bool) -> Confirm {
+    let rev_up = !seg_up;
+    let peak = bis[end_bi].end.price;
+    let mut elems: Vec<FeatureElem> = Vec::new();
+    let mut i = end_bi + 2;
+    while i < bis.len() {
+        let b = &bis[i];
+        let is_feature = if rev_up { b.dir == "down" } else { b.dir == "up" };
+        if !is_feature {
+            i += 1;
+            continue;
+        }
+        // 原线段方向再创新极值 → 候选极值不成立
+        if rev_up {
+            if b.low < peak - 1e-9 {
+                return Confirm::Invalid;
+            }
+        } else if b.high > peak + 1e-9 {
+            return Confirm::Invalid;
+        }
+        let cur = FeatureElem { bis: vec![i], high: b.high, low: b.low };
+        if elems.is_empty() {
+            elems.push(cur);
+            i += 1;
+            continue;
+        }
+        let last = elems.last().unwrap();
+        let contained = (cur.high >= last.high && cur.low <= last.low)
+            || (cur.high <= last.high && cur.low >= last.low);
+        if !contained {
+            elems.push(cur);
+        } else {
+            let up = if elems.len() >= 2 {
+                let p = &elems[elems.len() - 2];
+                last.high > p.high || (last.high == p.high && last.low > p.low)
+            } else {
+                rev_up
+            };
+            let (nh, nl) = if up {
+                (last.high.max(cur.high), last.low.max(cur.low))
+            } else {
+                (last.high.min(cur.high), last.low.min(cur.low))
+            };
+            let mut mb = last.bis.clone();
+            mb.extend(cur.bis);
+            let n = elems.len();
+            elems[n - 1] = FeatureElem { bis: mb, high: nh, low: nl };
+        }
+        if elems.len() >= 3 {
+            let m = elems.len();
+            let (e0, e1, e2) = (&elems[m - 3], &elems[m - 2], &elems[m - 1]);
+            let hit = if rev_up { is_top_fx(e0, e1, e2) } else { is_bottom_fx(e0, e1, e2) };
+            if hit {
+                return Confirm::Confirmed;
+            }
+        }
+        i += 1;
+    }
+    Confirm::Pending
+}
+
+/// 第 65 课：线段至少三笔，且前三笔必须有重叠部分（区间交集非空）
+fn first3_overlap(bis: &[Bi], start: usize) -> bool {
+    let sl = &bis[start..start + 3];
+    let hi_min = sl.iter().map(|b| b.high).fold(f64::INFINITY, f64::min);
+    let lo_max = sl.iter().map(|b| b.low).fold(f64::NEG_INFINITY, f64::max);
+    hi_min > lo_max + 1e-9
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -759,6 +738,7 @@ fn make_segment(idx: usize, bis: &[Bi], start: usize, end: usize, dir_up: bool, 
     }
 }
 
+/// 线段划分（第 67 课两种情况 + 第 65 课前提 + 第 78 课方向/端点约束）
 fn build_segments(bis: &[Bi]) -> Vec<Segment> {
     let n = bis.len();
     let mut segs: Vec<Segment> = Vec::new();
@@ -767,30 +747,46 @@ fn build_segments(bis: &[Bi]) -> Vec<Segment> {
     }
     let mut start = 0usize;
     let mut dir_up = bis[0].dir == "up";
-    loop {
+    'outer: loop {
         if n - start < 3 {
             break;
         }
-        let mut eig = EigenFx::new(dir_up);
-        let mut found: Option<(usize, bool)> = None;
-        for i in start..n {
-            if let Some(r) = eig.add(i, bis) {
-                found = Some(r);
-                break;
-            }
-        }
-        let Some((end_bi, gap)) = found else { break; };
-        let end_dir_ok = (dir_up && bis[end_bi].dir == "up") || (!dir_up && bis[end_bi].dir == "down");
-        if end_bi < start + 2 || !end_dir_ok {
+        if !first3_overlap(bis, start) {
             break;
         }
-        let basis = if gap { "fx_gap" } else { "fx" };
-        let confirmed = !gap && end_bi < n - 1;
-        segs.push(make_segment(segs.len(), bis, start, end_bi, dir_up, confirmed, basis));
-        start = end_bi + 1;
-        dir_up = !dir_up;
+        let mut skip_end = start;
+        loop {
+            let Some((end, gap)) = find_feature_fx(bis, start, dir_up, skip_end) else {
+                break 'outer;
+            };
+            if !gap {
+                // 第一种情况：无缺口分型，线段在该分型极值处结束
+                segs.push(make_segment(segs.len(), bis, start, end, dir_up, true, "fx"));
+                start = end + 1;
+                dir_up = !dir_up;
+                continue 'outer;
+            }
+            // 第二种情况：有缺口，须反向特征序列分型确认
+            match reverse_feature_confirmed(bis, end, dir_up) {
+                Confirm::Confirmed => {
+                    segs.push(make_segment(segs.len(), bis, start, end, dir_up, true, "fx_gap"));
+                    start = end + 1;
+                    dir_up = !dir_up;
+                    continue 'outer;
+                }
+                Confirm::Pending => {
+                    // 原线段结束尚未确认（当下性，第 65/67 课）：保留候选终点，停止后续划分
+                    segs.push(make_segment(segs.len(), bis, start, end, dir_up, false, "fx_gap"));
+                    return segs;
+                }
+                Confirm::Invalid => {
+                    // 原方向创新极值，候选分型不成立：继续寻找后续分型
+                    skip_end = end;
+                }
+            }
+        }
     }
-    // 尾部未成段：取线段方向上最极端的同向笔终点作为暂定终点
+    // 尾部尚无满足两种情况的分型：按第 78 课给出方向上最极端的同向笔终点作为未确认终点
     if start < n {
         let mut end = start;
         let mut best = if dir_up { f64::NEG_INFINITY } else { f64::INFINITY };
@@ -813,7 +809,7 @@ fn build_segments(bis: &[Bi]) -> Vec<Segment> {
     segs
 }
 
-/* ============================ 4c. 走势定位 ============================ */
+/* ============================ 4c. 走势类型（第 17/18/20 课） ============================ */
 
 fn build_trend(zss: &[Zs], last_close: f64) -> Trend {
     let mut legs = Vec::new();
@@ -827,17 +823,16 @@ fn build_trend(zss: &[Zs], last_close: f64) -> Trend {
         } else {
             ("overlap", 0.0)
         };
-        legs.push(TrendLeg {
-            from_zs: i,
-            to_zs: i + 1,
-            kind: kind.to_string(),
-            gap_pct: round_to(gap_pct, 2),
-        });
+        legs.push(TrendLeg { from_zs: i, to_zs: i + 1, kind: kind.to_string(), gap_pct: round_to(gap_pct, 2) });
     }
-    let kind = match legs.last() {
-        Some(l) if l.kind == "up" => "uptrend",
-        Some(l) if l.kind == "down" => "downtrend",
-        _ => "consolidation",
+    // 第 17/18 课：盘整=只包含一个中枢；趋势=至少两个依次同向且互不重叠的中枢（向上为上涨、向下为下跌）；
+    // 第 20 课：相邻中枢波动重叠属中枢扩展（更大级别盘整），不构成该级别趋势。
+    let kind = if zss.len() >= 2 && legs.iter().all(|l| l.kind == "up") {
+        "uptrend"
+    } else if zss.len() >= 2 && legs.iter().all(|l| l.kind == "down") {
+        "downtrend"
+    } else {
+        "consolidation"
     };
     let (last_zs_pos, last_zs_pct) = match zss.last() {
         Some(z) => (
@@ -853,13 +848,7 @@ fn build_trend(zss: &[Zs], last_close: f64) -> Trend {
         ),
         None => ("none".to_string(), 0.0),
     };
-    Trend {
-        kind: kind.to_string(),
-        zs_count: zss.len(),
-        last_zs_pos,
-        last_zs_pct,
-        legs,
-    }
+    Trend { kind: kind.to_string(), zs_count: zss.len(), last_zs_pos, last_zs_pct, legs }
 }
 
 /* ============================ 5. MACD 与笔力度 ============================ */
@@ -892,41 +881,8 @@ pub fn macd(closes: &[f64], fast: usize, slow: usize, sig: usize) -> Macd {
     Macd { dif, dea, hist }
 }
 
-/// RSI（Wilder 平滑，默认周期 14）。
-/// 为让短序列也有定义：第 i 根（i ≤ period）用 1..=i 的变化均值初始化，之后按 Wilder 递推；
-/// 无涨跌记 50，只涨记 100，只跌记 0。返回长度与 `closes` 相同，未定值处为 50。
-pub fn rsi(closes: &[f64], period: usize) -> Vec<f64> {
-    let n = closes.len();
-    let mut out = vec![50.0; n];
-    if n < 2 || period == 0 {
-        return out;
-    }
-    let p = period as f64;
-    let mut avg_gain = 0.0f64;
-    let mut avg_loss = 0.0f64;
-    for i in 1..n {
-        let ch = closes[i] - closes[i - 1];
-        let gain = if ch > 0.0 { ch } else { 0.0 };
-        let loss = if ch < 0.0 { -ch } else { 0.0 };
-        if i <= period {
-            avg_gain = (avg_gain * (i - 1) as f64 + gain) / i as f64;
-            avg_loss = (avg_loss * (i - 1) as f64 + loss) / i as f64;
-        } else {
-            avg_gain = (avg_gain * (p - 1.0) + gain) / p;
-            avg_loss = (avg_loss * (p - 1.0) + loss) / p;
-        }
-        out[i] = if avg_loss == 0.0 {
-            if avg_gain == 0.0 { 50.0 } else { 100.0 }
-        } else if avg_gain == 0.0 {
-            0.0
-        } else {
-            100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
-        };
-    }
-    out
-}
-
-fn attach_bi_metrics(bis: &mut [Bi], hist: &[f64], rsi_arr: &[f64], klines: &[Kline]) {
+/// 笔力度（第 24 课 MACD 辅助）：同向 MACD 柱面积、柱峰极值、幅度、跨度
+fn attach_bi_metrics(bis: &mut [Bi], hist: &[f64]) {
     for b in bis.iter_mut() {
         let si = b.start.raw_index.min(b.end.raw_index);
         let ei = b.start.raw_index.max(b.end.raw_index);
@@ -949,26 +905,6 @@ fn attach_bi_metrics(bis: &mut [Bi], hist: &[f64], rsi_arr: &[f64], klines: &[Kl
                 }
             }
         }
-        // RSI 极值与成交量（原始 K 线闭区间 si..=ei）
-        let mut rsi_ext = 50.0f64;
-        let mut vol = 0.0f64;
-        let mut vol_bars = 0usize;
-        if si < rsi_arr.len() {
-            let end = ei.min(rsi_arr.len() - 1);
-            let slice = &rsi_arr[si..=end];
-            rsi_ext = if b.dir == "up" {
-                slice.iter().cloned().fold(f64::NEG_INFINITY, f64::max)
-            } else {
-                slice.iter().cloned().fold(f64::INFINITY, f64::min)
-            };
-            let kend = ei.min(klines.len().saturating_sub(1));
-            if si <= kend && !klines.is_empty() {
-                for k in &klines[si..=kend] {
-                    vol += k.volume;
-                }
-                vol_bars = kend - si + 1;
-            }
-        }
         let amp = (b.end.price - b.start.price).abs() / b.start.price * 100.0;
         let area = if b.dir == "up" { red_area } else { green_area };
         let peak = if b.dir == "up" { red_peak } else { green_peak };
@@ -978,40 +914,19 @@ fn attach_bi_metrics(bis: &mut [Bi], hist: &[f64], rsi_arr: &[f64], klines: &[Kl
             area: round_to(area, 2),
             peak: round_to(peak, 3),
             area_all: AreaAll { red: round_to(red_area, 2), green: round_to(green_area, 2) },
-            rsi: round_to(rsi_ext, 2),
-            vol: round_to(vol, 2),
-            vol_avg: round_to(if vol_bars > 0 { vol / vol_bars as f64 } else { 0.0 }, 2),
         };
     }
 }
 
 /* ============================ 6. 形态学买卖点 ============================ */
 
-/// 计算买入/卖出信号的失效位、失效状态与信号后最大有利变动（v3.2）
-fn eval_bsp_levels(
-    dir: &str,
-    kind: &str,
-    price: f64,
-    zi: Option<usize>,
-    zss: &[Zs],
-    klines: &[Kline],
-    raw_index: usize,
-) -> (f64, String, Option<String>, f64, usize) {
-    let raw_stop = if kind == "3" {
-        match zi {
-            Some(z) => {
-                if dir == "buy" {
-                    zss[z].zg
-                } else {
-                    zss[z].zd
-                }
-            }
-            None => price,
-        }
-    } else {
-        price
-    };
-    let stop = round_to(raw_stop, 2);
+/// 买卖点失效位与状态（由原文买卖点定义直接推出，非额外指标）：
+/// - 一类买/一类卖：信号极值再被越过 → 原背驰买卖点被破坏（`stop_price` = 信号价）；
+/// - 二类买/二类卖：第 17、21 课「一买后回抽不破一买低点」→ 跌破一类买低点（或升破一类卖高点）则二类失效；
+/// - 三类买/三类卖：第 20 课「回试低点不跌破 ZG（回抽高点不升破 ZD）」→ 越过 ZG/ZD 即失效。
+/// 自信号 K 线之后逐根扫描，首次触发即为 `invalidated` 并记录日期。
+fn eval_bsp_levels(dir: &str, stop_price: f64, klines: &[Kline], raw_index: usize) -> (f64, String, Option<String>) {
+    let stop = round_to(stop_price, 2);
     let n = klines.len();
     let mut inv: Option<usize> = None;
     for j in (raw_index + 1)..n {
@@ -1025,71 +940,9 @@ fn eval_bsp_levels(
             break;
         }
     }
-    let last_scan = match inv {
-        Some(j) => j,
-        None => n.saturating_sub(1),
-    };
-    let mut mfe = 0.0f64;
-    if raw_index + 1 <= last_scan && raw_index + 1 < n && price > 0.0 {
-        if dir == "buy" {
-            let mx = klines[raw_index + 1..=last_scan].iter().map(|k| k.high).fold(f64::NEG_INFINITY, f64::max);
-            mfe = (mx / price - 1.0) * 100.0;
-        } else {
-            let mn = klines[raw_index + 1..=last_scan].iter().map(|k| k.low).fold(f64::INFINITY, f64::min);
-            mfe = (price / mn - 1.0) * 100.0;
-        }
-    }
     let status = if inv.is_some() { "invalidated".to_string() } else { "valid".to_string() };
     let inv_dt = inv.map(|j| norm_dt(&klines[j].date));
-    (stop, status, inv_dt, round_to(mfe.max(0.0), 2), n.saturating_sub(raw_index + 1))
-}
-
-/// 买卖点信号历史表现（信号价 → N 根后收盘；买点按上涨、卖点按下跌计，不含成本）
-fn build_signal_stats(bsp: &[Bsp], klines: &[Kline]) -> SignalStats {
-    let n = klines.len();
-    let buy = bsp.iter().filter(|p| p.dir == "buy").count();
-    let sell = bsp.len() - buy;
-    let invalidated = bsp.iter().filter(|p| p.status == "invalidated").count();
-    let mut horizons = Vec::new();
-    for h in [3usize, 5, 10, 20] {
-        let mut samples = 0usize;
-        let mut wins = 0usize;
-        let mut sum = 0.0f64;
-        let mut mx = f64::NEG_INFINITY;
-        let mut mn = f64::INFINITY;
-        for p in bsp {
-            let r = p.raw_index;
-            if r + h >= n || p.price <= 0.0 {
-                continue;
-            }
-            let c = klines[r + h].close;
-            if c <= 0.0 {
-                continue;
-            }
-            let ret = if p.dir == "buy" {
-                (c / p.price - 1.0) * 100.0
-            } else {
-                (p.price / c - 1.0) * 100.0
-            };
-            samples += 1;
-            if ret > 0.0 {
-                wins += 1;
-            }
-            sum += ret;
-            mx = mx.max(ret);
-            mn = mn.min(ret);
-        }
-        horizons.push(HorizonStat {
-            horizon: h,
-            samples,
-            wins,
-            win_rate: round_to(if samples > 0 { wins as f64 / samples as f64 * 100.0 } else { 0.0 }, 2),
-            avg_return: round_to(if samples > 0 { sum / samples as f64 } else { 0.0 }, 2),
-            max_return: round_to(if samples > 0 { mx } else { 0.0 }, 2),
-            min_return: round_to(if samples > 0 { mn } else { 0.0 }, 2),
-        });
-    }
-    SignalStats { total: bsp.len(), buy, sell, invalidated, valid: bsp.len() - invalidated, horizons }
+    (stop, status, inv_dt)
 }
 
 fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> Vec<Bsp> {
@@ -1259,36 +1112,43 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
         }
     }
 
-    // 按笔序回填（同一笔内保持 一类→二类→三类 的自然顺序）
-    // events 按 i 递增生成；同一 i 的顺序即 push 顺序
+    // 按笔序回填（同一笔内保持 一类→二类→三类 的自然顺序）；events 按 i 递增生成
     for (i, dr, kind, label, detail, sig, zi) in events {
         bis[i].signals.push(sig.to_string());
         let node = bis[i].end.clone();
-        // 多指标确认：相对前一同向笔（i-2）
-        let (macd_ok, rsi_ok, vol_ok) = if i >= 2 {
-            let p = &bis[i - 2];
-            let cur = &bis[i];
-            let macd_ok = if kind == "1" {
-                true
-            } else {
-                let ar = cur.metrics.area / nz(p.metrics.area);
-                let pr = cur.metrics.peak / nz(p.metrics.peak);
-                (pr <= params.divergence_rate && ar <= 1.0) || (ar <= params.divergence_rate && pr <= 1.0)
-            };
-            let rsi_ok = if dr == "buy" { cur.metrics.rsi >= p.metrics.rsi } else { cur.metrics.rsi <= p.metrics.rsi };
-            let vol_ok = cur.metrics.vol_avg <= p.metrics.vol_avg + 1e-9;
-            (macd_ok, rsi_ok, vol_ok)
-        } else {
-            (kind == "1", false, false)
+        // 失效位：按第 1/2/3 类买卖点定义分别取 信号极值 / 一类极值 / 中枢 ZG(ZD)
+        let stop_raw = match kind.as_str() {
+            "1" => {
+                if dr == "buy" {
+                    bis[i].low
+                } else {
+                    bis[i].high
+                }
+            }
+            "2" => {
+                if i >= 2 {
+                    if dr == "buy" {
+                        bis[i - 2].low
+                    } else {
+                        bis[i - 2].high
+                    }
+                } else {
+                    node.price
+                }
+            }
+            "3" => match zi {
+                Some(z) => {
+                    if dr == "buy" {
+                        zss[z].zg
+                    } else {
+                        zss[z].zd
+                    }
+                }
+                None => node.price,
+            },
+            _ => node.price,
         };
-        let checks = Checks {
-            macd: macd_ok,
-            rsi: rsi_ok,
-            vol: vol_ok,
-            score: macd_ok as u8 + rsi_ok as u8 + vol_ok as u8,
-        };
-        let (stop_price, status, invalidated_dt, mfe_pct, bars_after) =
-            eval_bsp_levels(&dr, &kind, node.price, zi, zss, klines, node.raw_index);
+        let (stop_price, status, invalidated_dt) = eval_bsp_levels(&dr, stop_raw, klines, node.raw_index);
         bsp.push(Bsp {
             bi_idx: i,
             dir: dr,
@@ -1299,12 +1159,9 @@ fn detect_bsp(bis: &mut [Bi], zss: &[Zs], params: &Params, klines: &[Kline]) -> 
             raw_index: node.raw_index,
             detail,
             confirmed: i < last_bi_idx,
-            checks,
             stop_price,
             status,
             invalidated_dt,
-            mfe_pct,
-            bars_after,
         });
     }
     bsp
@@ -1427,13 +1284,11 @@ pub fn analyze_klines(klines: &[Kline], label: &str, params: Option<Params>) -> 
     let fx = find_fenxing(&mk);
     let mut bis = build_bi(&mk, &fx, &dts, &params);
     let m = macd(&closes, 12, 26, 9);
-    let rsi_arr = rsi(&closes, 14);
-    attach_bi_metrics(&mut bis, &m.hist, &rsi_arr, &kl);
+    attach_bi_metrics(&mut bis, &m.hist);
     let segs = build_segments(&bis);
     let zss = find_zhongshu(&bis);
     let trend = build_trend(&zss, kl[kl.len() - 1].close);
     let bsp = detect_bsp(&mut bis, &zss, &params, &kl);
-    let signal_stats = build_signal_stats(&bsp, &kl);
     let last_div = find_last_divergence(&bis);
     let div = build_div(&bis, &m.hist);
 
@@ -1467,9 +1322,7 @@ pub fn analyze_klines(klines: &[Kline], label: &str, params: Option<Params>) -> 
             hist: round_to(m.hist[last_i], 3),
             hist5,
         },
-        rsi: round_to(rsi_arr[last_i], 2),
         div,
-        signal_stats,
     })
 }
 
@@ -1539,8 +1392,8 @@ pub fn summary_text(r: &Analysis) -> String {
         r.bsp.len()
     ));
     s.push_str(&format!(
-        "[走势] {}  最近中枢位置={}（偏离中轴 {:+.2}%）  [RSI14] {}\n",
-        r.trend.kind, r.trend.last_zs_pos, r.trend.last_zs_pct, r.rsi
+        "[走势] {}（第17/18课：仅1中枢为盘整；≥2个依次同向且不重叠中枢为趋势）  最近中枢位置={}（偏离中轴 {:+.2}%）\n",
+        r.trend.kind, r.trend.last_zs_pos, r.trend.last_zs_pct
     ));
     s.push_str("\n--- 笔序列（最近12笔）---\n");
     for b in r.bis.iter().rev().take(12).collect::<Vec<_>>().into_iter().rev() {
@@ -1550,7 +1403,7 @@ pub fn summary_text(r: &Analysis) -> String {
             b.start.dt, b.start.knot, b.start.price, b.end.dt, b.end.knot, b.end.price, b.dir, b.chg_pct, b.metrics.area, b.metrics.peak, sig
         ));
     }
-    s.push_str("\n--- 线段（最近6段，特征序列分型法）---\n");
+    s.push_str("\n--- 线段（最近6段，第67课特征序列分型法：fx=第一种情况 / fx_gap=第二种情况需反向分型确认 / tail=未确认）---\n");
     if r.segs.is_empty() {
         s.push_str("  无（笔数不足 3 或数据过短）\n");
     } else {
@@ -1584,7 +1437,7 @@ pub fn summary_text(r: &Analysis) -> String {
     } else {
         for p in &r.bsp {
             s.push_str(&format!(
-                "  {} {}({}) @ {}  [{}]  失效位={} 状态={}{}  确认={}/3(MACD:{},RSI:{},量:{})  MFE={:+.1}%  {}\n",
+                "  {} {}({}) @ {}  [{}]  失效位={} 状态={}{}  {}\n",
                 p.dt,
                 p.label,
                 p.dir,
@@ -1596,25 +1449,7 @@ pub fn summary_text(r: &Analysis) -> String {
                     Some(d) => format!("({})", d),
                     None => String::new(),
                 },
-                p.checks.score,
-                if p.checks.macd { "✓" } else { "×" },
-                if p.checks.rsi { "✓" } else { "×" },
-                if p.checks.vol { "✓" } else { "×" },
-                p.mfe_pct,
                 p.detail
-            ));
-        }
-    }
-    if !r.signal_stats.horizons.is_empty() {
-        let st = &r.signal_stats;
-        s.push_str(&format!(
-            "\n--- 信号历史表现（{} 个：买 {} / 卖 {}，失效 {} / 有效 {}，不计成本）---\n",
-            st.total, st.buy, st.sell, st.invalidated, st.valid
-        ));
-        for h in &st.horizons {
-            s.push_str(&format!(
-                "  持有 {:>2} 根: 样本 {}  胜率 {:.1}%  平均 {:+.2}%  （最好 {:+.2}% / 最差 {:+.2}%）\n",
-                h.horizon, h.samples, h.win_rate, h.avg_return, h.max_return, h.min_return
             ));
         }
     }
@@ -1681,18 +1516,73 @@ mod tests {
     }
 
     #[test]
-    fn rsi_basic_properties() {
-        // 单调上涨 → 100；单调下跌 → 0；横盘 → 50；长度对齐
-        let up: Vec<f64> = (0..30).map(|i| 10.0 + i as f64).collect();
-        assert_eq!(rsi(&up, 14).last().cloned().unwrap(), 100.0);
-        let dn: Vec<f64> = (0..30).map(|i| 40.0 - i as f64).collect();
-        assert_eq!(rsi(&dn, 14).last().cloned().unwrap(), 0.0);
-        let flat = vec![10.0; 20];
-        assert_eq!(rsi(&flat, 14).last().cloned().unwrap(), 50.0);
-        assert_eq!(rsi(&up[..1], 14), vec![50.0]);
-        // 涨 2 跌 1 交替时处于 60~80 区间（RSI 公式 100 - 100/(1+RS)）
-        let mix = [10.0, 12.0, 11.0, 13.0, 12.0, 14.0, 13.0, 15.0];
-        let v = rsi(&mix, 14).last().cloned().unwrap();
-        assert!(v > 60.0 && v < 90.0, "rsi={}", v);
+    fn segment_rules_original_text() {
+        // 第65课：前三笔无重叠不能成段
+        let mk = |i: usize, dir: &str, high: f64, low: f64| Bi {
+            idx: i,
+            start: BiNode { dt: format!("d{}", i), price: if dir == "up" { low } else { high }, knot: String::new(), raw_index: i, k_idx: i },
+            end: BiNode { dt: format!("d{}", i), price: if dir == "up" { high } else { low }, knot: String::new(), raw_index: i, k_idx: i },
+            dir: dir.to_string(),
+            high,
+            low,
+            chg_pct: 0.0,
+            signals: Vec::new(),
+            metrics: Metrics { amp: 0.0, bars: 0, area: 0.0, peak: 0.0, area_all: AreaAll { red: 0.0, green: 0.0 } },
+        };
+        // 三笔无重叠：第一笔 10-12，第二笔 12-14，第三笔 14-16? 区间 [10,12] [12,14] [14,16] 无交集
+        let sep = vec![mk(0, "up", 12.0, 10.0), mk(1, "down", 14.0, 12.0), mk(2, "up", 16.0, 14.0)];
+        assert!(!first3_overlap(&sep, 0));
+        // 有重叠的三笔：最后一个未成段（tail）
+        let ov = vec![mk(0, "up", 12.0, 10.0), mk(1, "down", 11.5, 9.0), mk(2, "up", 13.0, 10.5)];
+        assert!(first3_overlap(&ov, 0));
+        let segs = build_segments(&ov);
+        assert_eq!(segs.len(), 1);
+        assert_eq!(segs[0].basis, "tail");
+        assert!(!segs[0].confirmed);
+    }
+
+    #[test]
+    fn trend_follows_lesson_17_18() {
+        let zs = |zg: f64, zd: f64| Zs {
+            zg,
+            zd,
+            gg: zg,
+            dd: zd,
+            mid: (zg + zd) / 2.0,
+            start_k: 0,
+            end_k: 2,
+            start_dt: String::new(),
+            end_dt: String::new(),
+            dir: String::new(),
+        };
+        // 一个中枢 → 盘整
+        assert_eq!(build_trend(&[zs(20.0, 15.0)], 18.0).kind, "consolidation");
+        // 两个依次向上且不重叠的中枢 → 上涨趋势
+        assert_eq!(build_trend(&[zs(20.0, 15.0), zs(30.0, 25.0)], 28.0).kind, "uptrend");
+        // 两个依次向下且不重叠的中枢 → 下跌趋势
+        assert_eq!(build_trend(&[zs(30.0, 25.0), zs(20.0, 15.0)], 18.0).kind, "downtrend");
+        // 相邻中枢重叠（第20课中枢扩展）→ 盘整
+        assert_eq!(build_trend(&[zs(30.0, 25.0), zs(27.0, 22.0)], 26.0).kind, "consolidation");
+        // 先下后上（方向不一致）→ 不构成趋势
+        assert_eq!(build_trend(&[zs(30.0, 25.0), zs(20.0, 15.0), zs(30.0, 25.0)], 28.0).kind, "consolidation");
+    }
+
+    #[test]
+    fn bsp_invalidation_follows_original_definitions() {
+        let kl = |date: &str, low: f64, high: f64| Kline { date: date.to_string(), open: 0.0, high, low, close: 0.0, volume: 0.0 };
+        // 一类买：跌破信号低点失效（10.0 → 9.9）
+        let k = vec![kl("2026-01-01", 10.0, 11.0), kl("2026-01-02", 9.9, 11.0)];
+        let (stop, status, dt) = eval_bsp_levels("buy", 10.0, &k, 0);
+        assert_eq!(stop, 10.0);
+        assert_eq!(status, "invalidated");
+        assert_eq!(dt.as_deref(), Some("2026-01-02 00:00"));
+        // 未跌破维持 valid
+        let k2 = vec![kl("2026-01-01", 10.0, 11.0), kl("2026-01-02", 10.0, 11.0)];
+        let (_, st2, _) = eval_bsp_levels("buy", 10.0, &k2, 0);
+        assert_eq!(st2, "valid");
+        // 三卖：升破 ZD 失效
+        let k3 = vec![kl("2026-01-01", 10.0, 11.0), kl("2026-01-02", 10.0, 11.2)];
+        let (_, st3, _) = eval_bsp_levels("sell", 11.0, &k3, 0);
+        assert_eq!(st3, "invalidated");
     }
 }
