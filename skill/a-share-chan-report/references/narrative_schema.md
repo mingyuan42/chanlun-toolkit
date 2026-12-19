@@ -1,6 +1,8 @@
 # narrative.json 字段说明
 
-`narrative.json` 是 agent 依据缠论结构结果填写的结论文字。`build_report.py` 将其字段替换进 `report_template.html` 的占位符。所有字段均为字符串，可含 HTML 标签（如 `<b>`、`<span class="up">`）。
+`narrative.json` 是 agent 依据缠论结构结果填写的结论文字。`build_report.py` 将其字段替换进 `report_template.html` 的占位符（专业研报版式：报头 → 核心观点 → KPI → 编号章节 → 30 分钟次级别 → 风险提示 → 免责声明）。所有字段均为字符串，可含 HTML 标签（如 `<b>`、`<span class="up">`）。
+
+> **自动生成、无需 narrative 提供**：`__OVERVIEW_ROWS__`（日线 / 30 分钟结构快照表：K 线、分型、笔、中枢、线段 basis、走势类型 kind、买卖点状态）、`__BI_ROWS__` / `__M30_BI_ROWS__`（笔序列表）、`__M30_BSP_ROWS__`（30 分钟引擎 bsp 列表：信号 / 日期 / 价位 / 失效位 / 状态 / 失效时间 / 判定依据）；以及 K 线图上的中枢、笔、分型、买卖点标注（`build_report.py` 从 analysis JSON 读取 `segs/trend/bsp` 自动渲染）。
 
 ## 字段清单
 
@@ -26,6 +28,12 @@
 | `level_rows` | `__LEVEL_ROWS__` | 关键价位表的 `<tr>` 行（价位/性质/缠论含义） |
 | `level_note` | `__LEVEL_NOTE__` | 条件化操作框架（"站稳X看三买/跌破Y结构破坏"） |
 | `risk_items` | `__RISK_ITEMS__` | 若干 `<li>` 风险提示 |
+
+## 样式约定（可选）
+
+- 状态徽章：`<span class="badge b-buy">...</span>`（买点 / 红色系）、`b-sell`（卖点 / 绿色系）、`b-ok`（valid / 蓝色系）、`b-invalid`（invalidated / 灰色系）、`b-wait`（待观察 / 灰色系）；
+- 数字对齐：`<td class="num">`（右对齐等宽数字）；日期 / 代码：`<td class="mono">`；辅助说明：`<span class="muted">`；
+- 表格中 `th class="num"` 与 `td class="num"` 配套使用；涨/买用 `up`（红）、跌/卖用 `down`（绿），遵循 A 股红涨绿跌。
 
 ## 填写示例（节选，取自长鑫科技报告）
 

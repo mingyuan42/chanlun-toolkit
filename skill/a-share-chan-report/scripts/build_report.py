@@ -19,7 +19,7 @@ import subprocess
 import pandas as pd
 
 
-def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日线中枢', max_bi_points=12):
+def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日线中枢', max_bi_points=12, bi_labels=True):
     """生成一组图表的 JS 数据数组。prefix 用于多周期区分（如 'M30_'）。
 
     输出三组缠论结构标注数据：
@@ -70,10 +70,39 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
                 'symbolRotate': 0 if is_top else 180,  # 顶朝上标记高点、底朝下标记低点
                 'symbolSize': 11,
                 'itemStyle': {'color': col, 'borderColor': '#fff', 'borderWidth': 1},
-                'label': {'show': True, 'formatter': f"{node['price']:.2f}",
+                'label': {'show': bi_labels, 'formatter': f"{node['price']:.2f}",
                           'position': 'top' if is_top else 'bottom',
                           'fontSize': 10, 'fontWeight': 'bold', 'color': col},
             })
+
+    # 买卖点：按引擎 bsp 标注，valid 实心、invalidated 淡化；买红/卖绿
+    bsp_points = []
+    for b in analysis.get('bsp', []):
+        key = b['dt'][5:16] if has_time else b['dt'][5:10]
+        if key not in idx:
+            continue
+        is_buy = b.get('dir') == 'buy'
+        col = '#c62828' if is_buy else '#0b7a4b'
+        invalid = b.get('status') == 'invalidated'
+        tip = f"{b['dt'][:16]} {b['label']} @ {b['price']:.2f} · {b.get('status', '')}"
+        if b.get('invalidated_dt'):
+            tip += f"（失效于 {b['invalidated_dt'][:16]}）"
+        bsp_points.append({
+            'value': [key, b['price']],
+            'tip': tip,
+            'symbol': 'circle',
+            'symbolSize': 8,
+            'itemStyle': {'color': '#ffffff' if invalid else col, 'borderColor': col,
+                          'borderWidth': 1.6, 'opacity': 0.9 if invalid else 1},
+            'label': {
+                'show': not invalid, 'formatter': b['label'],
+                'position': 'bottom' if is_buy else 'top', 'distance': 4,
+                'fontSize': 9.5, 'fontWeight': 'bold',
+                'color': '#94a3b8' if invalid else col,
+                'backgroundColor': 'rgba(255,255,255,0.9)', 'padding': [1, 3],
+                'borderColor': 'rgba(255,255,255,0)', 'borderRadius': 2,
+            },
+        })
 
     # 中枢：区间底色 + 文字标签；上下沿水平线（窄中枢也可见）
     markarea = []
@@ -105,22 +134,103 @@ def build_data_js(csv_path, analysis, prefix='', zcolor='#1a5fb4', zlabel='日�
         arr('HIST', [round(float(x), 3) for x in hist]),
         arr('BILINE', biline),
         arr('BIPOINTS', bipoints),
+        arr('BSPOINTS', bsp_points),
         arr('MARKLINES', marklines),
         f'const {prefix}MARKAREA=' + json.dumps(markarea, ensure_ascii=False) + ';',
     ]
     return '\n'.join(lines), markarea
 
 
+def _has_time_dt(dt_list):
+    return any(d[11:16] not in ('00:00', '') for d in dt_list)
+
+
+def _fmt_dt(s, has_time):
+    return s[:16] if has_time else s[:10]
+
+
 def bi_rows_html(bis, n=8):
+    if not bis:
+        return ''
+    has_time = _has_time_dt([b['start']['dt'] for b in bis] + [b['end']['dt'] for b in bis])
     rows = []
     for b in bis[-n:]:
         dcls = 'up' if b['dir'] == 'up' else 'down'
         dlab = '向上' if b['dir'] == 'up' else '向下'
         rows.append(
-            f"<tr><td>{b['start']['dt'][:16]} {b['start']['type']} {b['start']['price']}</td>"
-            f"<td>{b['end']['dt'][:16]} {b['end']['type']} {b['end']['price']}</td>"
-            f"<td><span class='{dcls}'>{dlab}</span></td>"
-            f"<td>{b['chg_pct']:+.1f}%</td></tr>")
+            f"<tr><td class=\"mono\">{_fmt_dt(b['start']['dt'], has_time)} "
+            f"<span class=\"muted\">{b['start']['type']} {b['start']['price']}</span></td>"
+            f"<td class=\"mono\">{_fmt_dt(b['end']['dt'], has_time)} "
+            f"<span class=\"muted\">{b['end']['type']} {b['end']['price']}</span></td>"
+            f"<td><span class=\"{dcls}\">{dlab}</span></td>"
+            f"<td class=\"num\">{b['chg_pct']:+.1f}%</td></tr>")
+    return '\n'.join(rows)
+
+
+def overview_rows_html(analysis, a30=None):
+    """结构快照表（引擎 v4 字段自动汇总，无需 narrative 提供）。"""
+    items = [('日线', analysis)]
+    if a30 is not None:
+        items.append(('30 分钟', a30))
+    rows = []
+    for name, an in items:
+        segs = an.get('segs') or []
+        if segs:
+            s = segs[-1]
+            seg_txt = (f"{len(segs)} 段 · 末段 {s['dir']} {s['start_bi']}~{s['end_bi']} · "
+                       f"<span class=\"mono\">{s['basis']}</span>"
+                       f"（{'已确认' if s['confirmed'] else '待确认'}）")
+        else:
+            seg_txt = '—'
+        trend = an.get('trend') or {}
+        kind = trend.get('kind', '—')
+        kind_cn = {'uptrend': '上涨趋势', 'downtrend': '下跌趋势',
+                   'consolidation': '盘整 / 扩展'}.get(kind, '')
+        pos_cn = {'above': '中枢上方', 'inside': '中枢内部',
+                  'below': '中枢下方', 'none': '—'}.get(trend.get('last_zs_pos', ''), '')
+        trend_txt = f"<b>{kind}</b>"
+        if kind_cn:
+            trend_txt += f"<br><span class=\"muted\">{kind_cn} · 收盘{pos_cn}"
+            if trend.get('last_zs_pct') is not None:
+                trend_txt += f" {trend['last_zs_pct']:+.2f}%"
+            trend_txt += "</span>"
+        bsp = an.get('bsp') or []
+        n_valid = sum(1 for x in bsp if x.get('status') == 'valid')
+        n_inv = sum(1 for x in bsp if x.get('status') == 'invalidated')
+        bsp_txt = (f"<b>{len(bsp)}</b> 条<br><span class=\"muted\">valid {n_valid} / "
+                   f"invalidated {n_inv}</span>") if bsp else '—'
+        rows.append(
+            f"<tr><td><b>{name}</b></td>"
+            f"<td class=\"num\">{an.get('bars', 0)} / {an.get('merged_bars', 0)}</td>"
+            f"<td class=\"num\">{an.get('fx_count', 0)}</td>"
+            f"<td class=\"num\">{len(an.get('bis', []))}</td>"
+            f"<td class=\"num\">{len(an.get('zss', []))}</td>"
+            f"<td>{seg_txt}</td><td>{trend_txt}</td><td>{bsp_txt}</td></tr>")
+    return '\n'.join(rows)
+
+
+def bsp_rows_html(analysis):
+    """引擎 bsp 列表（带失效位与状态）自动表格行。"""
+    bsp = analysis.get('bsp') or []
+    if not bsp:
+        return '<tr><td colspan="7" class="muted">无买卖点信号</td></tr>'
+    has_time = _has_time_dt([b['dt'] for b in bsp])
+    rows = []
+    for b in bsp:
+        dcls = 'b-buy' if b.get('dir') == 'buy' else 'b-sell'
+        if b.get('status') == 'invalidated':
+            st = '<span class="badge b-invalid">invalidated</span>'
+        else:
+            st = '<span class="badge b-ok">valid</span>'
+        inv = b.get('invalidated_dt')
+        inv_txt = _fmt_dt(inv, has_time) if inv else '—'
+        rows.append(
+            f"<tr><td><span class=\"badge {dcls}\">{b['label']}</span></td>"
+            f"<td class=\"mono\">{_fmt_dt(b['dt'], has_time)}</td>"
+            f"<td class=\"num\">{b['price']:.2f}</td>"
+            f"<td class=\"num\">{b['stop_price']:.2f}</td>"
+            f"<td>{st}</td><td class=\"mono\">{inv_txt}</td>"
+            f"<td>{b.get('detail', '')}</td></tr>")
     return '\n'.join(rows)
 
 
@@ -157,13 +267,16 @@ def main():
                                       zcolor='#1a5fb4', zlabel='日线中枢')
 
     has_30 = bool(args.csv30 and args.analysis30)
+    a30 = None
     if has_30:
         with open(args.analysis30, encoding='utf-8') as f:
             a30 = json.load(f)
         data_js30, markarea30 = build_data_js(args.csv30, a30, 'M30_',
-                                              zcolor='#8e44ad', zlabel='30分中枢', max_bi_points=10)
+                                              zcolor='#8e44ad', zlabel='30分中枢', max_bi_points=10,
+                                              bi_labels=False)
         data_js += '\n' + data_js30
         tpl = tpl.replace('__M30_BI_ROWS__', bi_rows_html(a30.get('bis', [])))
+        tpl = tpl.replace('__M30_BSP_ROWS__', bsp_rows_html(a30))
     else:
         tpl = re.sub(r'<!--M30_START-->.*?<!--M30_END-->', '', tpl, flags=re.S)
 
@@ -175,6 +288,7 @@ def main():
         '__TLDR_ITEMS__': nar.get('tldr_items', ''),
         '__KPI_CARDS__': nar.get('kpi_cards', ''),
         '__CHART_NOTE__': nar.get('chart_note', ''),
+        '__OVERVIEW_ROWS__': overview_rows_html(analysis, a30),
         '__STEP1__': nar.get('step1', ''),
         '__STEP2__': nar.get('step2', ''),
         '__STEP3__': nar.get('step3', ''),
