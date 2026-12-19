@@ -18,6 +18,11 @@
 - 结构：周线 2 中枢 downtrend（收盘高于末中枢中轴 +10.45%，一卖 1552.81 / 二卖 1460.44 valid，三卖 1408.49 invalidated）；日线 3 中枢 consolidation（+17.87%，12-15 顶背驰 0.06/0.11 → 一卖待确认）；30 分钟 uptrend（3 中枢上移，中枢内 −0.35%，12-18 1487.15 底背驰 0.55/0.58 → 一买待确认）；5 分钟 consolidation（4 中枢下移，一卖/二卖 1524.00 压制，12-18 下探不背驰 0.94/1.98）
 - 研报：`run_600519_4l/贵州茅台600519_四级别缠论研报.html`，JS 自检通过；Python Playwright 渲染 8 画布、0 错误、无横向溢出
 
+### WorkBuddy 技能市场（开放平台）打包兼容
+- `SKILL.md` frontmatter 补齐开放平台必填字段：`display_name` / `display_name_en` / `description_zh` / `description_en` / `examples_zh` / `examples_en` / `version` / `author`（保留 `agent_created`）
+- 模板目录由 `assets/` 改为开放平台规范子资源目录 `templates/`，同步更新 `SKILL.md` 与 `README.md` 引用
+- 打包脚本 `scripts/pack-skill.sh` 生成干净 zip（只含 `SKILL.md`、`scripts/*.py`、`templates/`、`references/`，排除 `__pycache__` / `.pyc`），顶层目录为 `a-share-chan-report/`
+
 ## [v4.0.1] — 2026-12-19
 
 **引擎修正线段划分两处原文实现偏差（第 65/71 课）；Skill 新增统一行情数据层 `market_data.py`（移植 a-stock-data / global-stock-data 接口）。** 黄金样本（长鑫科技日线/30 分钟）输出不变；贵州茅台 30 分钟线段由 1 段伪 `tail` 修正为 3 段。

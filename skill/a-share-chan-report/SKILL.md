@@ -1,6 +1,20 @@
 ---
 name: a-share-chan-report
+display_name: A股缠论研报
+display_name_en: A-Share Chanlun Report
 description: 对 A 股个股做缠论结构分析并生成带交互图表的 HTML 研报。当用户提出"缠论分析某股票走势""用缠论看XX""生成缠论报告""分型/笔/中枢/背驰/买卖点分析"等需求时使用本技能。涵盖标的核对→统一数据源取数（market_data.py：A股/港股/美股/全球指数，腾讯/同花顺/Yahoo/新浪多源降级）→缠论结构计算（分型/笔/中枢/背驰）→交叉验证→ECharts研报生成→JS语法自检→浏览器渲染验证的完整闭环。适用于 A 股沪深京个股、指数（港美股/全球指数可复用同一引擎与数据层）。
+description_zh: 对 A 股个股做缠论结构分析（分型/笔/中枢/背驰/买卖点），并生成 5 分钟、30 分钟、日线、周线四级别联立的交互式 HTML 研报，给出短线、中线、长线趋势研判与关键价位推演。
+description_en: Analyze A-share stocks with Chanlun structure (fractals, strokes, pivots, divergence, buy/sell points) and generate an interactive four-timeframe (5m/30m/daily/weekly) HTML research report with short-, medium- and long-term trend scenarios and key price levels.
+examples_zh:
+  - "用缠论分析一下贵州茅台 600519 的走势"
+  - "给中兴通讯 000063 出一份四级别缠论研报"
+  - "看看宁德时代 300750 的日线和 30 分钟买卖点"
+examples_en:
+  - "Run a Chanlun analysis on Kweichow Moutai (600519)"
+  - "Generate a four-timeframe Chanlun research report for ZTE (000063)"
+  - "Show me the daily and 30-minute Chanlun buy/sell points for CATL (300750)"
+version: 4.0.1
+author: mingyuan42
 agent_created: true
 ---
 
@@ -107,7 +121,7 @@ python3 <skill>/scripts/build_report.py \
   --level m30:30分钟:<30min.csv>:<30min_analysis.json> \
   --level m5:5分钟:<5min.csv>:<5min_analysis.json> \
   --narrative <narrative.json> \
-  --template <skill>/assets/report_template.html --out <输出.html>
+  --template <skill>/templates/report_template.html --out <输出.html>
 ```
 - `--level KEY:NAME:CSV:JSON` 可重复，KEY ∈ `week|day|m30|m5`；按 周线 → 日线 → 30 分钟 → 5 分钟 固定顺序排版，章节编号自动顺延；只传部分级别时其余章节自动移除。
 - 旧的两级别调用（`--csv/--analysis` + `--csv30/--analysis30`）仍兼容，等价于只有 `day`、`m30` 两个级别。
@@ -149,7 +163,7 @@ a-share-chan-report/
 │   ├── chan_engine.py            # 缠论引擎 v4 的 Python 接口封装（Rust chanlun-core / chanlun_rs；严格笔+中枢延伸+双指标背驰+BSP，输出 JSON）
 │   ├── build_report.py           # 多级别（week/day/m30/m5）套模板生成 HTML + JS 自检
 │   └── verify_render.py          # 起服务 + playwright 渲染验证
-├── assets/
+├── templates/
 │   └── report_template.html      # 四级别 ECharts 研报模板（占位符）
 └── references/
     ├── data_sources.md           # 统一数据源：接口来源、市场路由/降级链、复权与成交量口径

@@ -65,7 +65,7 @@ chanlun-toolkit/
 ├── skill/a-share-chan-report/         # 研报 Skill（Python 接口 + 8 步 SOP + 模板 + 渲染验证）
 │   ├── SKILL.md
 │   ├── scripts/{market_data.py, chan_engine.py, build_report.py, verify_render.py}
-│   ├── assets/report_template.html
+│   ├── templates/report_template.html
 │   └── references/{data_sources.md, chan_rules.md, narrative_schema.md}
 ├── examples/                          # 回归样本（长鑫科技 688825：日线 99 根、30 分钟 256 根）+ 黄金输出
 ├── scripts/
@@ -320,7 +320,7 @@ python3 $S/scripts/build_report.py \
         --level day:日线:data/daily.csv:/tmp/daily.json \
         --level m30:30分钟:data/m30.csv:/tmp/m30.json \
         --level m5:5分钟:data/m5.csv:/tmp/m5.json \
-        --narrative narrative.json --template $S/assets/report_template.html --out report.html
+        --narrative narrative.json --template $S/templates/report_template.html --out report.html
 python3 $S/scripts/verify_render.py report.html --screenshot check.png
 ```
 

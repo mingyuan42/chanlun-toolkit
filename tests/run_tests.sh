@@ -21,6 +21,7 @@ python3 tests/compare_expected.py "$OUT/rust_m30.json" examples/cxkj_30min.expec
 echo "== 3/5 Python 接口（chanlun_rs / skill chan_engine.py）"
 python3 tests/test_python_api.py
 python3 tests/test_skill_market_data.py
+python3 tests/test_skill_package.py
 
 echo "== 4/5 TypeScript/Node 接口（packages/chanlun-node）"
 node tests/test_node_api.mjs
