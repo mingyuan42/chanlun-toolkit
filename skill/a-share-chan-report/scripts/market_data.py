@@ -49,8 +49,14 @@ from datetime import date, datetime, timedelta, timezone
 
 try:
     import requests
-except ImportError as exc:  # pragma: no cover
-    raise SystemExit("缺少依赖 requests，请先执行: pip install requests") from exc
+except ImportError:  # 离线工具函数（符号解析/整理/CSV）仍可用，仅联网取数时报错
+    requests = None
+
+if requests is not None:
+    RequestException = requests.RequestException
+else:  # pragma: no cover
+    class RequestException(Exception):
+        """requests 缺失时的占位异常（网络层不会被调用）。"""
 
 __all__ = [
     "MarketDataError",
@@ -63,8 +69,25 @@ __all__ = [
 ]
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-_SESSION = requests.Session()
-_SESSION.headers.update({"User-Agent": UA})
+
+
+class _LazySession:
+    """延迟创建 requests.Session：模块导入与离线测试不依赖 requests。"""
+    _s = None
+
+    def _session(self):
+        if self._s is None:
+            if requests is None:
+                raise MarketDataError("缺少依赖 requests，请先执行: pip install requests")
+            self._s = requests.Session()
+            self._s.headers.update({"User-Agent": UA})
+        return self._s
+
+    def __getattr__(self, name):
+        return getattr(self._session(), name)
+
+
+_SESSION = _LazySession()
 
 BEIJING = timezone(timedelta(hours=8))
 SUPPORTED_PERIODS = ("day", "week", "month", "m1", "m5", "m15", "m30", "m60")
@@ -131,7 +154,7 @@ def _http_get(url, params=None, headers=None, timeout=20):
         resp = _SESSION.get(url, params=params, headers=merged, timeout=timeout)
         resp.raise_for_status()
         return resp
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"请求 {url[:90]} 失败: {type(exc).__name__}: {exc}") from exc
 
 
@@ -511,7 +534,7 @@ def _tencent_kline_call(path, param):
                                 headers={"Referer": "https://gu.qq.com/"}, timeout=(8, 20))
             resp.raise_for_status()
             payload = resp.json() if resp.text.strip() else {}
-        except (requests.RequestException, ValueError) as exc:
+        except (RequestException, ValueError) as exc:
             errors.append(f"{host}: {type(exc).__name__}")
             _tencent_host_down_until[host] = time.time() + _TENCENT_HOST_COOLDOWN
             continue
@@ -729,7 +752,7 @@ def _a_ths_kline(sym, period, adjust, start, end, limit):
             "Content-Type": "application/json", "Referer": "https://stock.10jqka.com.cn/"})
         resp.raise_for_status()
         payload = resp.json()
-    except (requests.RequestException, ValueError) as exc:
+    except (RequestException, ValueError) as exc:
         raise MarketDataError(f"同花顺 K 线请求失败: {type(exc).__name__}: {exc}") from exc
     if not isinstance(payload, dict) or payload.get("status_code") != 0 or not isinstance(payload.get("data"), dict):
         raise MarketDataError(f"同花顺 K 线返回错误: {str(payload)[:140]}")
@@ -829,7 +852,7 @@ def _g_yahoo_kline(sym, period, adjust, start, end, limit):
     url = f"https://query2.finance.yahoo.com/v8/finance/chart/{symbol}"
     try:
         resp = _SESSION.get(url, params=params, timeout=20, headers={"User-Agent": UA})
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"Yahoo 请求失败: {type(exc).__name__}: {exc}") from exc
     if resp.status_code == 404:
         raise MarketDataError(f"Yahoo 找不到 {symbol!r}（代码不对或已退市）")
@@ -960,7 +983,7 @@ def _cn_call(url, params=None, body=None):
             else _SESSION.get(url, params=params, headers=h, timeout=30)
         r.raise_for_status()
         j = r.json()
-    except (requests.RequestException, ValueError) as exc:
+    except (RequestException, ValueError) as exc:
         raise MarketDataError(f"请求失败 {url[:80]} — {type(exc).__name__}: {str(exc)[:120]}") from exc
     if not isinstance(j, dict):
         raise MarketDataError(f"{url[:80]} 返回格式变了：{str(j)[:120]}")
@@ -997,7 +1020,7 @@ def _tencent_us_code(ticker):
     try:
         resp = _SESSION.get("https://qt.gtimg.cn/q=us" + ticker, timeout=15, headers={"User-Agent": UA})
         resp.raise_for_status()
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"腾讯行情请求失败 — {type(exc).__name__}: {str(exc)[:120]}") from exc
     text = resp.content.decode("gbk", "replace").strip()
     if not text.startswith("v_"):
@@ -1271,7 +1294,7 @@ def _g_sina_us_kline(sym, period, adjust, start, end, limit):
                             headers={"User-Agent": UA, "Referer": "https://finance.sina.com.cn/"}, timeout=20)
         resp.raise_for_status()
         text = resp.text
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"新浪美股 K 线请求失败: {type(exc).__name__}: {exc}") from exc
     m = re.search(r"\((\[.+\])\)", text)
     if not m:
@@ -1314,7 +1337,7 @@ def _g_sina_world_kline(sym, period, adjust, start, end, limit):
         resp.raise_for_status()
         payload = resp.json()
         rows = payload["result"]["data"]
-    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+    except (RequestException, ValueError, KeyError, TypeError) as exc:
         raise MarketDataError(f"新浪指数接口出错 — {type(exc).__name__}: {str(exc)[:120]}") from exc
     if not rows:
         raise MarketDataError(f"新浪没有 {key}")
@@ -1420,7 +1443,7 @@ def _quote_a(sym):
         resp = _SESSION.get(url, timeout=10, headers={"User-Agent": UA})
         resp.raise_for_status()
         text = resp.content.decode("gbk", "replace")
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"腾讯行情请求失败: {type(exc).__name__}: {exc}") from exc
     if '"' not in text:
         raise MarketDataError(f"腾讯行情没有返回 {sym['display']}")
@@ -1456,7 +1479,7 @@ def _quote_tencent_hk_us(sym, market):
         resp = _SESSION.get(url, timeout=10, headers={"User-Agent": UA})
         resp.raise_for_status()
         text = resp.content.decode("gbk", "replace")
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"腾讯行情请求失败: {type(exc).__name__}: {exc}") from exc
     if '"' not in text:
         raise MarketDataError(f"腾讯行情没有返回 {sym['display']}")
@@ -1495,7 +1518,7 @@ def _quote_sina_us(sym):
         resp.raise_for_status()
         resp.encoding = "gbk"
         text = resp.text
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"新浪美股行情请求失败: {type(exc).__name__}: {exc}") from exc
     m = re.search(r'"(.+)"', text)
     if not m:
@@ -1520,7 +1543,7 @@ def _quote_sina_hk(sym):
         resp.raise_for_status()
         resp.encoding = "gbk"
         text = resp.text
-    except requests.RequestException as exc:
+    except RequestException as exc:
         raise MarketDataError(f"新浪港股行情请求失败: {type(exc).__name__}: {exc}") from exc
     m = re.search(r'"(.+)"', text)
     if not m:
