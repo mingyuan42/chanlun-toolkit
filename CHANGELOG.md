@@ -4,6 +4,9 @@
 
 ## [Unreleased] — 2026-12-19
 
+### 许可证变更
+- 许可证由 MIT 改为 MITNC（MIT Non-Commercial License）：保留 MIT 的免责声明与版权声明义务，新增「仅限非商业用途」条款，商业使用需另行取得书面授权。同步更新 `LICENSE`、`Cargo.toml`、`crates/chanlun-core/Cargo.toml`、`crates/chanlun-py/pyproject.toml`、`packages/chanlun-node/package.json` 与 README 徽章。
+
 ## [v4.2.0] — 2026-12-19
 
 **按原文继续审查并修复背驰对照语义与零柱面积误报两处缺陷。** 新增 `comparable` 字段（输出 schema 变化）；`last_div` 固定对照末段跌笔。黄金样本重生成（新增字段；30 分钟 `last_div` 指向末段跌笔），走势类型、中枢数量、买卖点标签不变。

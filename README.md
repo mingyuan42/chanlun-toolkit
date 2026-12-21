@@ -1,6 +1,6 @@
 # chanlun-toolkit · 缠论结构分析工具包
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MITNC](https://img.shields.io/badge/license-MITNC-blue.svg)](./LICENSE)
 [![Engine](https://img.shields.io/badge/engine-v4.2.0-e43716.svg)](#八版本演进)
 [![Rust](https://img.shields.io/badge/core-Rust-000000.svg?logo=rust)](./crates/chanlun-core)
 [![Python](https://img.shields.io/badge/bindings-Python%20%7C%20PyO3-3776ab.svg?logo=python)](./crates/chanlun-py)
@@ -371,4 +371,6 @@ v2.1 及更早的 Python（`chan_engine.py` 纯 Python 版）与 JavaScript（`c
 
 ## License
 
-[MIT](./LICENSE) © 2026 mingyuan42
+[MITNC](./LICENSE) © 2026 mingyuan42
+
+MITNC = MIT Non-Commercial License：在 MIT 条款基础上禁止商业使用；商用（含付费产品或付费服务中整体或部分使用本仓库代码）需另行取得书面商业授权。

@@ -7,7 +7,7 @@ name = "chanlun-rs"
 dynamic = ["version"]
 description = "缠论结构引擎 chanlun-core 的 Python 接口：分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { text = "MITNC" }
 readme = "README.md"
 authors = [{ name = "mingyuan42" }]
 keywords = ["chanlun", "a-share", "technical-analysis", "rust"]
