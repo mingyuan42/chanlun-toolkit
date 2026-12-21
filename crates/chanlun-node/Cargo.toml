@@ -2,7 +2,7 @@
 name = "chanlun-node"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 description = "chanlun-core 的 TypeScript/Node 接口（napi-rs 原生插件）"
 

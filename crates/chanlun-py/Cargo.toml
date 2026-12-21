@@ -2,7 +2,7 @@
 name = "chanlun-py"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 description = "chanlun-core 的 Python 接口（PyO3 扩展模块 chanlun_rs）"
 

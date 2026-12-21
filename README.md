@@ -1,6 +1,6 @@
 # chanlun-toolkit · 缠论结构分析工具包
 
-[![License: MITNC](https://img.shields.io/badge/license-MITNC-blue.svg)](./LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 [![Engine](https://img.shields.io/badge/engine-v4.2.0-e43716.svg)](#八版本演进)
 [![Rust](https://img.shields.io/badge/core-Rust-000000.svg?logo=rust)](./crates/chanlun-core)
 [![Python](https://img.shields.io/badge/bindings-Python%20%7C%20PyO3-3776ab.svg?logo=python)](./crates/chanlun-py)
@@ -371,6 +371,6 @@ v2.1 及更早的 Python（`chan_engine.py` 纯 Python 版）与 JavaScript（`c
 
 ## License
 
-[MITNC](./LICENSE) © 2026 mingyuan42
+[MITNC-1.0](./LICENSE) © 2026 mingyuan42
 
-MITNC = MIT Non-Commercial License：在 MIT 条款基础上禁止商业使用；商用（含付费产品或付费服务中整体或部分使用本仓库代码）需另行取得书面商业授权。
+MITNC-1.0 = MIT + NO CLAUDE License（[许可证原文](https://github.com/the-shop/mitnc)）：在 MIT 全部授权（使用、复制、修改、再分发、商用）的基础上，将 Anthropic, PBC 及其关联方、代表其行事的个人，以及其爬虫 / 训练 / 评测流水线排除在授权范围之外，并保留对其的文本与数据挖掘权利（含 EU DSM 指令 4(3) 的机器可读保留）。SPDX 标识为自定义的 `LicenseRef-MITNC-1.0`。

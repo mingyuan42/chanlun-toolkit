@@ -1,5 +1,5 @@
 [build-system]
-requires = ["maturin>=1.7,<2.0"]
+requires = ["maturin>=1.9,<2.0"]
 build-backend = "maturin"
 
 [project]
@@ -7,7 +7,8 @@ name = "chanlun-rs"
 dynamic = ["version"]
 description = "缠论结构引擎 chanlun-core 的 Python 接口：分型 · 严格笔 · 中枢 · 背驰 · 形态学买卖点"
 requires-python = ">=3.9"
-license = { text = "MITNC" }
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 readme = "README.md"
 authors = [{ name = "mingyuan42" }]
 keywords = ["chanlun", "a-share", "technical-analysis", "rust"]

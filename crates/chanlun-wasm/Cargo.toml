@@ -2,7 +2,7 @@
 name = "chanlun-wasm"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 description = "chanlun-core 的 WebAssembly 接口（wasm-bindgen，--target web），供浏览器与 Node 直接加载"
 

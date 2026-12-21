@@ -5,7 +5,8 @@
 ## [Unreleased] — 2026-12-19
 
 ### 许可证变更
-- 许可证由 MIT 改为 MITNC（MIT Non-Commercial License）：保留 MIT 的免责声明与版权声明义务，新增「仅限非商业用途」条款，商业使用需另行取得书面授权。同步更新 `LICENSE`、`Cargo.toml`、`crates/chanlun-core/Cargo.toml`、`crates/chanlun-py/pyproject.toml`、`packages/chanlun-node/package.json` 与 README 徽章。
+- 许可证由 MIT 改为 **MITNC-1.0（MIT + NO CLAUDE License，[原文](https://github.com/the-shop/mitnc)）**：保留 MIT 的全部授权（含商业使用），但排除 Anthropic, PBC 及其关联方、爬虫/训练/评测流水线，并保留对其的文本与数据挖掘权利。
+- 元数据按该许可证建议方式同步：Cargo 各 crate 改用继承的 `license-file`（`workspace.package.license-file = "LICENSE"`，移除 `license` 字段）；`packages/chanlun-node/package.json` 用 `SEE LICENSE IN LICENSE` 并把 `LICENSE` 纳入 `files`；`crates/chanlun-py/pyproject.toml` 用 `license = "LicenseRef-MITNC-1.0"` + `license-files = ["LICENSE"]`（maturin 下限提到 1.9）；README 徽章与 License 段落同步。
 
 ## [v4.2.0] — 2026-12-19
 
